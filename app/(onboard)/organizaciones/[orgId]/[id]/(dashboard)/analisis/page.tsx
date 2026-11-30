@@ -1,13 +1,12 @@
 'use client'
 import ComparacionHistorica from '@/components/shared/dashboard/ComparacionHistorica'
+import GeneralCostsChart from '@/components/shared/dashboard/GeneralCostsChart'
 import DailyProductionLog from '@/components/shared/dashboard/DailyProductionLog'
 import AlertsSection from '@/components/shared/dashboard/AlertsSection'
 import { useCurrentMonth } from '@/hooks/dashboard/useCurrentMonth'
 import { useFreeLiters } from '@/hooks/dashboard/useFreeLiters'
 import { useMarketPrice } from '@/hooks/dashboard/useMarketPrice'
 import { useCurrentUser } from '@/hooks/auth/useCurrentUser'
-import { useGeneralCostsSummary } from '@/hooks/generalCost/useGeneralCostsSummary'
-import { useMonthPeriod } from '@/hooks/generalCost/useMonthPeriod'
 import { StatCard } from '@/components/shared/StatCard'
 import { useEstablishment } from '@/hooks/establishment/useEstablishment'
 import { useParams } from 'next/navigation'
@@ -24,9 +23,6 @@ const Dashboard = () => {
     isPending: isMarketPricePending,
     error: marketPriceError,
   } = useMarketPrice()
-  const { period } = useMonthPeriod()
-  const { data: costsSummary, isPending: isCostsPending } =
-    useGeneralCostsSummary(period)
   const params = useParams()
   const estId = params?.id as string
   const { data: establishment } = useEstablishment({
@@ -34,18 +30,14 @@ const Dashboard = () => {
   })
   const { data: currentUser } = useCurrentUser()
   const primerNombre = currentUser?.data?.nombre?.split(' ')[0]
-  const totalProduccion =
-    (data?.data.actual.quesos || 0) + (data?.data.actual.leches || 0)
 
-  const porcentajeMermas =
-    totalProduccion > 0
-      ? ((data?.data.actual.mermas || 0) / totalProduccion) * 100
-      : 0
-
-  // Costos del mes: costos directos de lotes (/dashboard/mes-actual)
-  // + total del resumen de costos generales (alimentación + gastos manuales)
-  const costosTotales =
-    (Number(data?.data.actual.costos) || 0) + (costsSummary?.gastoTotal ?? 0)
+  // GET /dashboard/mes-actual: actual.{leches,quesos,mermas,costos},
+  // variaciones.* (null si el mes previo es 0) y mesPrevio
+  const actual = data?.data.actual
+  const variaciones = data?.data.variaciones
+  const comparacion = data?.data.mesPrevio
+    ? `vs ${data.data.mesPrevio}`
+    : undefined
 
   const freeLitersNote = freeLitersError
     ? (freeLitersError.response?.data?.message ??
@@ -76,64 +68,67 @@ const Dashboard = () => {
 
       {/* Grid de 5 tarjetas, como en el diseño */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+        {/* GET /dashboard/mes-actual → actual.leches y variaciones.leches */}
         <StatCard
           title="Líquidos"
-          value={data?.data.actual.leches}
+          value={actual?.leches}
           trend={
-            data?.data.variaciones.leches != null
+            variaciones?.leches != null
               ? {
-                  value: data.data.variaciones.leches,
-                  isPositive: data.data.variaciones.leches >= 0,
+                  value: variaciones.leches,
+                  isPositive: variaciones.leches >= 0,
                 }
               : null
           }
           unit="L"
-          description={'vs ' + data?.data.mesPrevio}
+          description={comparacion}
           isPending={isPending}
         />
 
+        {/* GET /dashboard/mes-actual → actual.mermas (suma de mermas de los lotes del mes) y variaciones.mermas */}
         <StatCard
           title="Mermas totales"
-          value={porcentajeMermas.toFixed(2)}
-          unit="%"
+          value={actual?.mermas}
+          unit=""
           trend={
-            data?.data.variaciones.mermas != null
+            variaciones?.mermas != null
               ? {
-                  value: data.data.variaciones.mermas,
-                  isPositive: data.data.variaciones.mermas <= 0, // Mermas: si baja es positivo (verde)
+                  value: variaciones.mermas,
+                  isPositive: variaciones.mermas <= 0, // Mermas: si baja es positivo (verde)
                 }
               : null
           }
-          description={`vs ${data?.data.mesPrevio}`}
+          description={comparacion}
           isPending={isPending}
         />
 
+        {/* GET /dashboard/mes-actual → actual.costos (costos directos de los lotes del mes) y variaciones.costos */}
         <StatCard
           title="Costos totales"
-          value={costosTotales}
+          value={actual?.costos}
           unit="$ "
           trend={
-            data?.data.variaciones.costos != null
+            variaciones?.costos != null
               ? {
-                  value: data.data.variaciones.costos,
-                  isPositive: data.data.variaciones.costos <= 0, // Costos: si baja es positivo (verde)
+                  value: variaciones.costos,
+                  isPositive: variaciones.costos <= 0, // Costos: si baja es positivo (verde)
                 }
               : null
           }
-          description={'vs ' + data?.data.mesPrevio}
-          isPending={isPending || isCostsPending}
+          description={comparacion}
+          isPending={isPending}
         />
 
-        {/* Conectado a GET /dashboard/litros-libres (sin variación en el backend) */}
+        {/* GET /dashboard/litros-libres (sin variación en el backend; puede ser negativo) */}
         <StatCard
           title="Litros Libres (100% Grasa)"
-          value={Math.round(freeLiters?.litrosLibres ?? 0)}
+          value={freeLiters ? Math.round(freeLiters.litrosLibres) : '—'}
           unit="L"
           note={freeLitersNote}
           isPending={isFreeLitersPending}
         />
 
-        {/* Conectado a GET /dashboard/precio-mercado (precio nacional, ARS/L) */}
+        {/* GET /dashboard/precio-mercado (precio nacional, ARS/L) */}
         <StatCard
           title="Precio de mercado hoy"
           value={marketPrice ? marketPrice.precioLitro.toFixed(2) : '—'}
@@ -158,7 +153,10 @@ const Dashboard = () => {
 
       <div className="flex flex-col lg:flex-row gap-6 w-full">
         <div className="flex-1 flex flex-col gap-6 min-w-0">
+          {/* GET /dashboard/grafico (cantidad y mermas) */}
           <ComparacionHistorica />
+          {/* GET /dashboard/costos-generales (por período y categoría) */}
+          <GeneralCostsChart />
           <DailyProductionLog />
         </div>
 
