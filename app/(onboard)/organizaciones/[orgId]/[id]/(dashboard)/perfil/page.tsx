@@ -1,11 +1,21 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { ChevronRight, CircleHelp, Loader2, LogOut, User } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  Loader2,
+  LogOut,
+  Mail,
+  MessageCircle,
+  User,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { usePerfil } from '@/hooks/profile/usePerfil'
+import { useSoporte } from '@/hooks/profile/useSoporte'
 
 interface PerfilRowProps {
   icon: ReactNode
@@ -39,7 +49,7 @@ function PerfilRow({
       data-test-id={testId}
       className={`flex w-full items-center gap-3 rounded-lg p-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
         isDanger
-          ? 'bg-red-50 font-bold text-red-600 hover:bg-red-100'
+          ? 'border border-red-100 bg-red-50 font-bold text-red-600 hover:bg-red-100'
           : 'bg-[#F1F5F9] text-gray-600 hover:bg-gray-200/70'
       }`}
     >
@@ -62,6 +72,44 @@ function PerfilRow({
   )
 }
 
+interface ContactCardProps {
+  href: string
+  icon: ReactNode
+  title: string
+  value: string
+  note?: string
+  external?: boolean
+  testId: string
+}
+
+function ContactCard({
+  href,
+  icon,
+  title,
+  value,
+  note,
+  external,
+  testId,
+}: ContactCardProps) {
+  return (
+    <a
+      href={href}
+      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      data-test-id={testId}
+      className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-colors hover:bg-gray-50"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#D7ECAF] text-[#669213]">
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-bold text-gray-900">{title}</span>
+        <span className="wrap-break-word text-sm text-gray-700">{value}</span>
+        {note && <span className="text-xs text-gray-400">{note}</span>}
+      </span>
+    </a>
+  )
+}
+
 export default function PerfilPage() {
   const {
     nombre,
@@ -79,6 +127,18 @@ export default function PerfilPage() {
     correoCambio,
     notice,
   } = usePerfil()
+
+  const {
+    showSoporte,
+    toggleSoporte,
+    supportEmail,
+    emailNote,
+    emailLink,
+    whatsappLink,
+    whatsappDisplay,
+    whatsappNote,
+    faqs,
+  } = useSoporte()
 
   return (
     <section className="mx-auto flex w-full max-w-xl flex-col items-center gap-6 py-4 sm:py-10">
@@ -214,10 +274,82 @@ export default function PerfilPage() {
         <PerfilRow
           icon={<CircleHelp className="size-4" />}
           label="Ayuda y soporte"
-          disabled
+          onClick={toggleSoporte}
+          expanded={showSoporte}
           testId="perfil-ayuda-soporte"
         />
+      </div>
 
+      {showSoporte && (
+        <div className="flex w-full flex-col gap-8">
+          <section
+            aria-labelledby="perfil-faq-titulo"
+            className="flex w-full flex-col gap-2"
+          >
+            <h2
+              id="perfil-faq-titulo"
+              className="text-base font-bold text-gray-900"
+            >
+              Preguntas frecuentes
+            </h2>
+
+            {faqs.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                Pronto vas a encontrar aquí las preguntas frecuentes.
+              </p>
+            ) : (
+              <div className="divide-y divide-gray-200">
+                {faqs.map((faq) => (
+                  <details key={faq.id} className="group py-3">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-gray-800 [&::-webkit-details-marker]:hidden">
+                      {faq.pregunta}
+                      <ChevronDown className="size-4 shrink-0 text-gray-400 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <p className="mt-2 text-sm text-gray-500">
+                      {faq.respuesta}
+                    </p>
+                  </details>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section
+            aria-labelledby="perfil-contacto-titulo"
+            className="flex w-full flex-col gap-3"
+          >
+            <h2
+              id="perfil-contacto-titulo"
+              className="text-base font-bold text-gray-900"
+            >
+              Contactanos
+            </h2>
+
+            <ContactCard
+              href={emailLink}
+              icon={<Mail className="size-5" />}
+              title="Correo"
+              value={supportEmail}
+              note={emailNote}
+              testId="perfil-soporte-correo"
+            />
+
+            {whatsappLink && (
+              <ContactCard
+                href={whatsappLink}
+                external
+                icon={<MessageCircle className="size-5" />}
+                title="WhatsApp"
+                value={whatsappDisplay}
+                note={whatsappNote}
+                testId="perfil-soporte-whatsapp"
+              />
+            )}
+          </section>
+        </div>
+      )}
+
+      <div className="w-full">
         <PerfilRow
           icon={<LogOut className="size-4" />}
           label="Cerrar sesión"
