@@ -1,7 +1,8 @@
 import { getCurrentMonth } from '@/utils/api/dashboard.api'
 import { queryKeys } from '@/utils/queryKeys'
+import { MesActualData } from '@/types/dashboard'
 import { useQuery } from '@tanstack/react-query'
-import { AxiosError, AxiosResponse } from 'axios'
+import { AxiosError } from 'axios'
 import { useParams } from 'next/navigation'
 
 export function useCurrentMonth() {
@@ -10,11 +11,11 @@ export function useCurrentMonth() {
   const estId = params?.id as string | undefined
   const hasContext = !!orgId && !!estId
 
-  return useQuery<AxiosResponse, AxiosError<{ message: string }>>({
+  return useQuery<MesActualData, AxiosError<{ message: string }>>({
     queryKey: queryKeys.dashboard.current(),
     queryFn: async () => {
       const { data } = await getCurrentMonth()
-      return data
+      return data.data
     },
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,

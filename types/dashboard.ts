@@ -42,3 +42,40 @@ export interface GeneralCostsChart {
   categorias: string[]
   datos: GeneralCostsChartRow[]
 }
+
+// ---------- NUEVO: endpoint GET /dashboard/mes-actual ----------
+
+export interface MesActualPrecioMercado {
+  precio: number
+  mes: number
+  anio: number
+}
+
+export interface MesActualActual {
+  litros: number
+  mermas: number
+  costos: number
+  litrosLibres: number | null
+  precioMercado: MesActualPrecioMercado | null
+}
+
+// Cada variación es un % o null (null = el mes anterior fue 0)
+export interface MesActualVariaciones {
+  litros: number | null
+  mermas: number | null
+  costos: number | null
+  precioMercado: number | null
+}
+
+export interface MesActualData {
+  actual: MesActualActual
+  variaciones: MesActualVariaciones
+  mesPrevio: string
+}
+
+export interface MesActualResponse {
+  statusCode?: number
+  success: boolean
+  message: string
+  data: MesActualData
+}

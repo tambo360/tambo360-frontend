@@ -1,28 +1,15 @@
 'use client'
 import ComparacionHistorica from '@/components/shared/dashboard/ComparacionHistorica'
-import GeneralCostsChart from '@/components/shared/dashboard/GeneralCostsChart'
 import DailyProductionLog from '@/components/shared/dashboard/DailyProductionLog'
 import AlertsSection from '@/components/shared/dashboard/AlertsSection'
 import { useCurrentMonth } from '@/hooks/dashboard/useCurrentMonth'
-import { useFreeLiters } from '@/hooks/dashboard/useFreeLiters'
-import { useMarketPrice } from '@/hooks/dashboard/useMarketPrice'
 import { useCurrentUser } from '@/hooks/auth/useCurrentUser'
 import { StatCard } from '@/components/shared/StatCard'
 import { useEstablishment } from '@/hooks/establishment/useEstablishment'
 import { useParams } from 'next/navigation'
 
 const Dashboard = () => {
-  const { data, isPending } = useCurrentMonth()
-  const {
-    data: freeLiters,
-    isPending: isFreeLitersPending,
-    error: freeLitersError,
-  } = useFreeLiters()
-  const {
-    data: marketPrice,
-    isPending: isMarketPricePending,
-    error: marketPriceError,
-  } = useMarketPrice()
+  const { data, isPending, isError } = useCurrentMonth()
   const params = useParams()
   const estId = params?.id as string
   const { data: establishment } = useEstablishment({
@@ -31,26 +18,23 @@ const Dashboard = () => {
   const { data: currentUser } = useCurrentUser()
   const primerNombre = currentUser?.data?.nombre?.split(' ')[0]
 
-  // GET /dashboard/mes-actual: actual.{leches,quesos,mermas,costos},
-  // variaciones.* (null si el mes previo es 0) y mesPrevio
-  const actual = data?.data.actual
-  const variaciones = data?.data.variaciones
-  const comparacion = data?.data.mesPrevio
-    ? `vs ${data.data.mesPrevio}`
-    : undefined
+  // GET /dashboard/mes-actual: una sola llamada alimenta las 5 cards
+  const actual = data?.actual
+  const variaciones = data?.variaciones
+  const comparacion = data?.mesPrevio ? `vs ${data.mesPrevio}` : undefined
 
-  const freeLitersNote = freeLitersError
-    ? (freeLitersError.response?.data?.message ??
-      'No se pudo calcular los litros libres')
-    : undefined
+  const litrosLibres = actual?.litrosLibres ?? null
+  const precioMercado = actual?.precioMercado ?? null
 
-  // 503 = el backend todavía no tiene un precio nacional válido guardado
-  const marketPriceNote = marketPriceError
-    ? marketPriceError.response?.status === 503
-      ? 'Aún no hay un precio de mercado disponible'
-      : (marketPriceError.response?.data?.message ??
-        'No se pudo obtener el precio de mercado')
-    : undefined
+  const litrosLibresNote =
+    !isPending && litrosLibres == null
+      ? 'No se pudo calcular los litros libres'
+      : undefined
+
+  const precioMercadoNote =
+    !isPending && precioMercado == null
+      ? 'No se pudo obtener el precio de mercado'
+      : undefined
 
   return (
     <div className="space-y-6 w-full max-w-full overflow-x-hidden">
@@ -66,17 +50,23 @@ const Dashboard = () => {
         </div>
       </div>
 
+      {isError && (
+        <p className="text-sm text-red-600">
+          No se pudo cargar el resumen del mes.
+        </p>
+      )}
+
       {/* Grid de 5 tarjetas, como en el diseño */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-        {/* GET /dashboard/mes-actual → actual.leches y variaciones.leches */}
+        {/* actual.litros y variaciones.litros */}
         <StatCard
           title="Líquidos"
-          value={actual?.leches}
+          value={actual?.litros}
           trend={
-            variaciones?.leches != null
+            variaciones?.litros != null
               ? {
-                  value: variaciones.leches,
-                  isPositive: variaciones.leches >= 0,
+                  value: variaciones.litros,
+                  isPositive: variaciones.litros >= 0,
                 }
               : null
           }
@@ -85,7 +75,7 @@ const Dashboard = () => {
           isPending={isPending}
         />
 
-        {/* GET /dashboard/mes-actual → actual.mermas (suma de mermas de los lotes del mes) y variaciones.mermas */}
+        {/* actual.mermas y variaciones.mermas */}
         <StatCard
           title="Mermas totales"
           value={actual?.mermas}
@@ -94,7 +84,7 @@ const Dashboard = () => {
             variaciones?.mermas != null
               ? {
                   value: variaciones.mermas,
-                  isPositive: variaciones.mermas <= 0, // Mermas: si baja es positivo (verde)
+                  isPositive: variaciones.mermas <= 0, // Si baja es positivo (verde)
                 }
               : null
           }
@@ -102,7 +92,7 @@ const Dashboard = () => {
           isPending={isPending}
         />
 
-        {/* GET /dashboard/mes-actual → actual.costos (costos directos de los lotes del mes) y variaciones.costos */}
+        {/* actual.costos y variaciones.costos */}
         <StatCard
           title="Costos totales"
           value={actual?.costos}
@@ -111,7 +101,7 @@ const Dashboard = () => {
             variaciones?.costos != null
               ? {
                   value: variaciones.costos,
-                  isPositive: variaciones.costos <= 0, // Costos: si baja es positivo (verde)
+                  isPositive: variaciones.costos <= 0, // Si baja es positivo (verde)
                 }
               : null
           }
@@ -119,35 +109,35 @@ const Dashboard = () => {
           isPending={isPending}
         />
 
-        {/* GET /dashboard/litros-libres (sin variación en el backend; puede ser negativo) */}
+        {/* actual.litrosLibres (sin variación en el backend; puede ser negativo) */}
         <StatCard
           title="Litros Libres (100% Grasa)"
-          value={freeLiters ? Math.round(freeLiters.litrosLibres) : '—'}
+          value={litrosLibres != null ? Math.round(litrosLibres) : '—'}
           unit="L"
-          note={freeLitersNote}
-          isPending={isFreeLitersPending}
+          note={litrosLibresNote}
+          isPending={isPending}
         />
 
-        {/* GET /dashboard/precio-mercado (precio nacional, ARS/L) */}
+        {/* actual.precioMercado y variaciones.precioMercado (ARS/L) */}
         <StatCard
           title="Precio de mercado hoy"
-          value={marketPrice ? marketPrice.precioLitro.toFixed(2) : '—'}
+          value={precioMercado ? precioMercado.precio.toFixed(2) : '—'}
           unit="$ "
           description={
-            marketPrice
-              ? `Precio nacional ${marketPrice.mes}/${marketPrice.anio}`
+            precioMercado
+              ? `Precio nacional ${precioMercado.mes}/${precioMercado.anio}`
               : undefined
           }
           trend={
-            marketPrice?.variacion != null
+            variaciones?.precioMercado != null
               ? {
-                  value: marketPrice.variacion,
-                  isPositive: marketPrice.variacion >= 0, // Si sube o se mantiene, verde. Si baja, rojo.
+                  value: variaciones.precioMercado,
+                  isPositive: variaciones.precioMercado >= 0, // Si sube o se mantiene, verde
                 }
               : null
           }
-          note={marketPriceNote}
-          isPending={isMarketPricePending}
+          note={precioMercadoNote}
+          isPending={isPending}
         />
       </div>
 
@@ -155,8 +145,6 @@ const Dashboard = () => {
         <div className="flex-1 flex flex-col gap-6 min-w-0">
           {/* GET /dashboard/grafico (cantidad y mermas) */}
           <ComparacionHistorica />
-          {/* GET /dashboard/costos-generales (por período y categoría) */}
-          <GeneralCostsChart />
           <DailyProductionLog />
         </div>
 

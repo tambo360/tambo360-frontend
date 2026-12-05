@@ -1,7 +1,12 @@
 import { api } from '@/services/api'
-import { GeneralCostsPeriod, GraphParams } from '@/types/dashboard'
+import {
+  GeneralCostsPeriod,
+  GraphParams,
+  MesActualResponse,
+} from '@/types/dashboard'
 
-export const getCurrentMonth = () => api.get('/dashboard/mes-actual')
+export const getCurrentMonth = () =>
+  api.get<MesActualResponse>('/dashboard/mes-actual')
 
 export const getGraph = (params: GraphParams) =>
   api.get('/dashboard/grafico', { params: params })
