@@ -21,13 +21,13 @@ export interface AnimalRodeoForm {
   peso: string
 }
 
+// Campos del alta en modo INDIVIDUAL (los que realmente pide el backend)
 export interface AnimalForm {
   codigo: string
   nombre: string
   categoria: string
   estado: string
   raza: string
-  fechaNacimiento: string
 }
 
 interface Params {
@@ -70,7 +70,6 @@ const ANIMAL_VACIO: AnimalForm = {
   categoria: '',
   estado: '',
   raza: '',
-  fechaNacimiento: '',
 }
 
 export function useAltaForm({
@@ -208,7 +207,6 @@ export function useAltaForm({
             categoria: animal.categoria,
             estado: animal.estado,
             raza: animal.raza,
-            fechaNacimiento: animal.fechaNacimiento || undefined,
           },
         ],
       }
@@ -222,13 +220,14 @@ export function useAltaForm({
         return
       }
 
-      // NOTA BACKEND: Facu indicó que "peso" no se guarda en DB, así que no se envía.
-      // NOTA BACKEND: "destino" es lo mismo que "categoria", y el back espera la key "categoria".
+      // NOTA BACKEND (Facu): en rodeo y rodeo único el back solo recibe
+      // motivo, destino (uuid del rodeo), razas [{ raza, cantVacas }] y observacion.
+      // Peso, estado y categoría no se envían porque el back no los toma.
       payload = {
         tipoSeguimiento,
         tipo: tipoMovimiento,
         motivo,
-        categoria: destino, // Enviamos el valor de "destino" en la key "categoria"
+        destino,
         razas: [{ raza: rodeoAnimal.raza, cantVacas: 1 }],
         observacion: observacion.trim() || undefined,
       }
