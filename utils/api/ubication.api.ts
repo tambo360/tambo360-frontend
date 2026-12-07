@@ -1,4 +1,5 @@
-const GEOREF_BASE = 'https://apis.datos.gob.ar/georef/api/v2.0'
+// Proxy interno (app/api/georef/[recurso]/route.ts) con fallback a JSON local
+const GEOREF_BASE = '/api/georef'
 
 const removeAccents = (str: string) =>
   str.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
