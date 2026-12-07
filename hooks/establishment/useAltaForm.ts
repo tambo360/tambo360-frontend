@@ -21,13 +21,15 @@ export interface AnimalRodeoForm {
   peso: string
 }
 
+// Campos del alta en modo INDIVIDUAL (diseño de Figma)
+// "peso" solo es visual: el backend no lo guarda
 export interface AnimalForm {
   codigo: string
   nombre: string
   categoria: string
   estado: string
   raza: string
-  fechaNacimiento: string
+  peso: string
 }
 
 interface Params {
@@ -70,7 +72,7 @@ const ANIMAL_VACIO: AnimalForm = {
   categoria: '',
   estado: '',
   raza: '',
-  fechaNacimiento: '',
+  peso: '',
 }
 
 export function useAltaForm({
@@ -96,9 +98,9 @@ export function useAltaForm({
   // Valores del formulario (comunes)
   const [motivo, setMotivo] = useState('')
   const [observacion, setObservacion] = useState('')
+  const [destino, setDestino] = useState('')
 
   // Valores del formulario (modo rodeo / rodeo único)
-  const [destino, setDestino] = useState('')
   const [rodeoAnimal, setRodeoAnimal] = useState<AnimalRodeoForm>({
     ...ANIMAL_RODEO_VACIO,
   })
@@ -175,6 +177,13 @@ export function useAltaForm({
   const esIndividual = tipoSeguimiento === 'INDIVIDUAL'
   const sinOpciones = !loadingForm && !formError && motivos.length === 0
 
+  // Opciones del selector "Destino":
+  // - rodeo / rodeo único: los rodeos del establecimiento (uuid)
+  // - individual: las categorías (en individual destino es lo mismo que categoría)
+  const opcionesDestino: Opcion[] = esIndividual
+    ? categorias
+    : rodeos.map((r) => ({ label: r.label, value: r.idRodeo }))
+
   // ─── Enviar ────────────────────────────────────
   const submit = useCallback(async () => {
     setError(null)
@@ -196,6 +205,8 @@ export function useAltaForm({
         return
       }
 
+      // NOTA BACKEND (Facu): en individual "peso" no existe en la DB y "destino"
+      // es lo mismo que "categoria". Ambos están en el diseño pero NO se envían.
       payload = {
         tipoSeguimiento,
         tipo: tipoMovimiento,
@@ -208,7 +219,6 @@ export function useAltaForm({
             categoria: animal.categoria,
             estado: animal.estado,
             raza: animal.raza,
-            fechaNacimiento: animal.fechaNacimiento || undefined,
           },
         ],
       }
@@ -222,13 +232,14 @@ export function useAltaForm({
         return
       }
 
-      // NOTA BACKEND: Facu indicó que "peso" no se guarda en DB, así que no se envía.
-      // NOTA BACKEND: "destino" es lo mismo que "categoria", y el back espera la key "categoria".
+      // NOTA BACKEND (Facu): en rodeo y rodeo único el back solo recibe
+      // motivo, destino (uuid del rodeo), razas [{ raza, cantVacas }] y observacion.
+      // Peso, estado y categoría no se envían porque el back no los toma.
       payload = {
         tipoSeguimiento,
         tipo: tipoMovimiento,
         motivo,
-        categoria: destino, // Enviamos el valor de "destino" en la key "categoria"
+        destino,
         razas: [{ raza: rodeoAnimal.raza, cantVacas: 1 }],
         observacion: observacion.trim() || undefined,
       }
@@ -267,7 +278,7 @@ export function useAltaForm({
 
     // opciones
     motivos,
-    rodeos,
+    opcionesDestino,
     razas,
     categorias,
     estadosSanitarios,
@@ -275,12 +286,12 @@ export function useAltaForm({
     // comunes
     motivo,
     setMotivo,
+    destino,
+    setDestino,
     observacion,
     setObservacion,
 
     // rodeo / rodeo único
-    destino,
-    setDestino,
     rodeoAnimal,
     setCampoRodeo,
 

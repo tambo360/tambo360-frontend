@@ -15,3 +15,10 @@ export const getGeneralCosts = (
 export const getGeneralCostsSummary = (
   params: GeneralCostPeriod = DEFAULT_GENERAL_COST_PERIOD
 ) => api.get('/costos-generales/resumen', { params })
+
+// 👇 NUEVAS FUNCIONES AGREGADAS 👇
+export const updateGeneralCost = (id: string, data: CreateNewCostRequest) =>
+  api.put(`/costos-generales/${id}`, data)
+
+export const deleteGeneralCost = (id: string) =>
+  api.delete(`/costos-generales/${id}`)
