@@ -27,14 +27,17 @@ interface Props {
 
 // Estilos visuales idénticos al Figma
 const LABEL = 'text-sm font-medium text-slate-900 mb-1.5 block'
+// h-10 con data-[size=default] para ganarle al h-12.5 por defecto del SelectTrigger,
+// y placeholder gris azulado (slate-400) igual que los Input
 const TRIGGER =
-  'h-10 w-full rounded-lg border-none bg-white text-sm text-slate-500 placeholder:text-slate-400 focus:ring-2 focus:ring-[#659711]'
+  'h-10 data-[size=default]:h-10 w-full rounded-lg border-none bg-white text-sm text-slate-900 data-placeholder:text-slate-400 focus:ring-2 focus:ring-[#659711]'
 const INPUT =
   'h-10 w-full rounded-lg border-none bg-white text-sm text-slate-900 placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-[#659711]'
 const TEXTAREA =
   'w-full resize-none rounded-lg border-none bg-white px-3 py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-[#659711]'
+// Las 3 últimas clases ocultan la barra de scroll sin quitar el desplazamiento
 const CONTENT =
-  'max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto bg-[#F0F0F0] p-6 sm:max-w-[480px] [&>button]:hidden rounded-xl'
+  'max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto bg-[#F0F0F0] p-6 sm:max-w-[480px] [&>button]:hidden rounded-xl [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
 
 export function AltaAnimalModal({
   open,
@@ -167,18 +170,6 @@ export function AltaAnimalModal({
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
-
-                <div>
-                  <label className={LABEL}>Fecha de nacimiento</label>
-                  <Input
-                    type="date"
-                    className={INPUT}
-                    value={f.animal.fechaNacimiento}
-                    onChange={(e) =>
-                      f.setCampoAnimal('fechaNacimiento', e.target.value)
-                    }
-                  />
                 </div>
               </>
             )}
