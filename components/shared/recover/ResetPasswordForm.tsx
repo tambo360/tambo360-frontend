@@ -228,7 +228,7 @@ const ResetPasswordForm: React.FC = () => {
             <div className="space-y-4">
               <RecoverAccountHeader
                 title={'Revisa tu email'}
-                description={`Enviamos un enlace  para restablecer tu contrasña a ${userEmail}. Hacé click en el enlace para  cambiar tu clave.`}
+                description={`Enviamos un enlace para restablecer tu contraseña a ${userEmail}. Hacé click en el enlace para cambiar tu clave.`}
               />
               <div className="w-full space-y-4 pb-7">
                 <Button
@@ -244,6 +244,15 @@ const ResetPasswordForm: React.FC = () => {
                     : secondsLeft > 0
                       ? `Reenviar enlace (${Math.floor(secondsLeft / 60)}:${(secondsLeft % 60).toString().padStart(2, '0')})`
                       : 'Reenviar enlace'}
+                </Button>
+                <Button
+                  type="button"
+                  className="w-full h-14 bg-[#0B1001] hover:bg-[#2F3427] text-white"
+                  onClick={() => setStep(1)}
+                  disabled={isSendingEmail}
+                  data-testid="change-email-button"
+                >
+                  Cambiar email
                 </Button>
               </div>
             </div>
