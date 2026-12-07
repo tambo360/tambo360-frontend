@@ -92,6 +92,23 @@ export function AltaAnimalModal({
               </Select>
             </div>
 
+            {/* Destino (Común para ambos, igual que en el diseño) */}
+            <div className="sm:col-span-2">
+              <label className={LABEL}>Destino</label>
+              <Select value={f.destino} onValueChange={f.setDestino}>
+                <SelectTrigger className={TRIGGER}>
+                  <SelectValue placeholder="Seleccionar" />
+                </SelectTrigger>
+                <SelectContent>
+                  {f.opcionesDestino.map((d) => (
+                    <SelectItem key={d.value} value={d.value}>
+                      {d.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             {/* ───── MODO INDIVIDUAL ───── */}
             {f.esIndividual && (
               <>
@@ -171,28 +188,23 @@ export function AltaAnimalModal({
                     </SelectContent>
                   </Select>
                 </div>
+
+                <div>
+                  <label className={LABEL}>Peso</label>
+                  <Input
+                    type="number"
+                    className={INPUT}
+                    placeholder="Seleccionar"
+                    value={f.animal.peso}
+                    onChange={(e) => f.setCampoAnimal('peso', e.target.value)}
+                  />
+                </div>
               </>
             )}
 
             {/* ───── MODO RODEO / RODEO ÚNICO ───── */}
             {!f.esIndividual && (
               <>
-                <div className="sm:col-span-2">
-                  <label className={LABEL}>Destino</label>
-                  <Select value={f.destino} onValueChange={f.setDestino}>
-                    <SelectTrigger className={TRIGGER}>
-                      <SelectValue placeholder="Seleccionar" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {f.rodeos.map((r) => (
-                        <SelectItem key={r.idRodeo} value={r.idRodeo}>
-                          {r.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
                 <div>
                   <label className={LABEL}>Categoría</label>
                   <Select
