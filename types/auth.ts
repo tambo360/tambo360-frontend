@@ -8,7 +8,7 @@ export const resetSchema = z
       .regex(/[A-Z]/, 'Debe tener una mayúscula')
       .regex(/[a-z]/, 'Debe tener una minúscula')
       .regex(/\d/, 'Debe tener un número')
-      .regex(/[@$!%*?&]/, 'Debe tener un carácter especial'),
+      .regex(/[@$!%*?&.]/, 'Debe tener un carácter especial'),
     confirm: z.string(),
   })
   .refine((data) => data.contraseña === data.confirm, {

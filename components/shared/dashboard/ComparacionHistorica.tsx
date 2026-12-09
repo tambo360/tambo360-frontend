@@ -32,6 +32,9 @@ const PERIODOS = [
 
 type Periodo = (typeof PERIODOS)[number]['value']
 
+// Máximo de meses seleccionable: define el ancho fijo del gráfico
+const MAX_MESES = 6
+
 // Meses que se muestran mientras no se elige ningún periodo
 const MESES_POR_DEFECTO = 5
 
@@ -113,8 +116,11 @@ const ComparacionHistorica = () => {
   const baseY = PAD_TOP + barAreaH
   const toY = (val: number) => PAD_TOP + barAreaH - (val / yMax) * barAreaH
 
-  const svgW =
-    Y_AXIS_W + (points.length || mesesVisibles) * (BAR_W + BAR_GAP) + PAD_RIGHT
+  // El ancho se calcula siempre con el máximo de meses (6) para que las barras
+  // mantengan el mismo tamaño sin importar el periodo; si hay menos, se centran.
+  const SLOT_W = BAR_W + BAR_GAP
+  const svgW = Y_AXIS_W + MAX_MESES * SLOT_W + PAD_RIGHT
+  const offsetX = ((MAX_MESES - points.length) * SLOT_W) / 2
   const svgH = CHART_H + X_LABEL_H
 
   return (
@@ -204,7 +210,7 @@ const ComparacionHistorica = () => {
                 ))}
 
                 {points.map((d, i) => {
-                  const x = Y_AXIS_W + i * (BAR_W + BAR_GAP) + BAR_GAP / 2
+                  const x = Y_AXIS_W + offsetX + i * SLOT_W + BAR_GAP / 2
                   const total = d.produccion + d.merma
                   const prodH = (d.produccion / yMax) * barAreaH
                   const mermaH = (d.merma / yMax) * barAreaH
