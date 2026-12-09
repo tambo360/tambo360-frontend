@@ -22,15 +22,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { ConnectionErrorModal } from '@/components/ConnectionErrorModal'
 import { useConnectionError } from '@/hooks/connection/useConnectionError'
 import { useCreateGeneralCost } from '@/hooks/generalCost/useCreateGeneralCost'
+import { useCostCategories } from '@/hooks/generalCost/useCostCategories'
 import { useErrorMessage } from '@/hooks/useErrorMessage'
 import {
   COST_DESCRIPTION_MAX,
-  GENERAL_COST_TYPE_LABELS,
   getCostDateRange,
   newGeneralCostSchema,
   CreateNewCostRequest,
 } from '@/types/generalCost'
-import { GeneralCostType } from '@/types/enums'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm } from 'react-hook-form'
 
@@ -45,6 +44,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
   const { min: minDate, max: maxDate } = getCostDateRange()
 
   const { mutateAsync, isPending } = useCreateGeneralCost()
+  const { categories } = useCostCategories()
   const { showErrorMessage } = useErrorMessage()
   const {
     showConnectionError,
@@ -105,9 +105,9 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
       <Dialog open={open} onOpenChange={closeDialog}>
         {/* [&>button]:hidden oculta la X automática del diálogo; usamos la del diseño */}
         <DialogContent className="w-full max-w-125 bg-white rounded-xl p-0 overflow-hidden gap-0 border-gray-200 [&>button]:hidden">
-          <DialogHeader className="px-6 pt-6 pb-2 text-left">
+          <DialogHeader className="px-6 pt-5 pb-1 text-left">
             <div className="flex items-start justify-between gap-4">
-              <DialogTitle className="text-3xl font-extrabold text-gray-900">
+              <DialogTitle className="text-2xl font-extrabold text-gray-900">
                 Nuevo costo
               </DialogTitle>
               <button
@@ -122,7 +122,12 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
             </div>
           </DialogHeader>
 
-          <form onSubmit={onFormSubmit} className="px-6 pb-6 pt-4 space-y-4">
+          {/* noValidate: evita el globo nativo del navegador y deja que zod muestre los errores debajo de cada campo */}
+          <form
+            onSubmit={onFormSubmit}
+            noValidate
+            className="px-6 pb-5 pt-2 space-y-3"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-900">
@@ -169,15 +174,18 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
                     onValueChange={field.onChange}
                     disabled={busy}
                   >
-                    <SelectTrigger className="w-full h-12 rounded-lg border-slate-200 bg-white shadow-sm">
+                    <SelectTrigger className="w-full h-10 rounded-lg border-slate-200 bg-white shadow-sm">
                       <SelectValue placeholder="Seleccionar tipo" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        {/* Mapeamos directo el enum, ya que ALIMENTACION es automático */}
-                        {Object.values(GeneralCostType).map((costType) => (
-                          <SelectItem key={costType} value={costType}>
-                            {GENERAL_COST_TYPE_LABELS[costType] || costType}
+                        {/* Las categorías vienen del endpoint (con respaldo local si no hay conexión) */}
+                        {categories.map((category) => (
+                          <SelectItem
+                            key={category.value}
+                            value={category.value}
+                          >
+                            {category.label}
                           </SelectItem>
                         ))}
                       </SelectGroup>
@@ -203,7 +211,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
                   type="number"
                   step="0.01"
                   min="0"
-                  className="h-12 rounded-lg border-slate-200 bg-white pl-8 shadow-sm"
+                  className="h-10 rounded-lg border-slate-200 bg-white pl-8 shadow-sm"
                   {...register('monto')}
                   disabled={busy}
                 />
@@ -242,11 +250,11 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
               </span>
             </div>
 
-            <div className="flex gap-4 pt-2">
+            <div className="flex gap-4 pt-1">
               <Button
                 type="button"
                 variant="outline"
-                className="flex-1 h-11 rounded-lg border-black bg-white text-black font-bold hover:bg-gray-50"
+                className="flex-1 h-10 rounded-lg border-black bg-white text-black font-bold hover:bg-gray-50"
                 onClick={closeDialog}
                 disabled={busy}
               >
@@ -254,7 +262,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
               </Button>
               <Button
                 type="submit"
-                className="flex-1 h-11 rounded-lg bg-[#659711] hover:bg-[#537d0d] text-white font-bold"
+                className="flex-1 h-10 rounded-lg bg-[#659711] hover:bg-[#537d0d] text-white font-bold"
                 disabled={busy}
               >
                 {busy ? 'Guardando...' : 'Aceptar'}

@@ -79,6 +79,7 @@ export enum GeneralCostType {
   SERVICIOS = 'SERVICIOS',
   VETERINARIO = 'VETERINARIO',
   INMUEBLE = 'INMUEBLE',
+  ALIMENTACION = 'ALIMENTACION',
 }
 export type RolOrganizacion = 'ORG_OWNER' | 'ORG_ADMIN' | 'MEMBER'
 

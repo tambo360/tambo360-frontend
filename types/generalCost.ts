@@ -3,6 +3,7 @@ import { GeneralCostType } from '@/types/enums'
 
 export const GENERAL_COST_TYPE_LABELS: Record<GeneralCostType, string> = {
   PERSONAL: 'Personal',
+  ALIMENTACION: 'Alimentación',
   SERVICIOS: 'Servicios',
   LOGISTICA: 'Logística',
   MANTENIMIENTO: 'Mantenimiento',
@@ -13,7 +14,9 @@ export const GENERAL_COST_TYPE_LABELS: Record<GeneralCostType, string> = {
 
 // Reglas del formulario de nuevo costo
 export const COST_MAX_DAYS_BACK = 7
-export const COST_DESCRIPTION_MAX = 100
+// Límite confirmado con backend (Facu)
+export const COST_DESCRIPTION_MAX = 250
+export const COST_AMOUNT_MAX = 100_000_000
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -52,6 +55,10 @@ export const newGeneralCostSchema = z.object({
       .number({ message: 'Monto requerido' })
       .refine((v) => !isNaN(v), 'Monto no válido')
       .gt(0, 'Debe ser mayor a 0')
+      .max(
+        COST_AMOUNT_MAX,
+        `El valor no puede superar $${COST_AMOUNT_MAX.toLocaleString('es-AR')}`
+      )
   ),
   fecha: z
     .string()
