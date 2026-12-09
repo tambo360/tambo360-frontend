@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/table'
 import { useState } from 'react'
 import ChangeBatch from '@/components/shared/dashboard/batch/ChangeBatch'
-import BatchDetailModal from '@/components/shared/dashboard/batch/BatchDetailModal'
+import { BatchDetailModal } from '@/components/shared/dashboard/batch/BatchDetails'
 import { Lote } from '@/types/batch'
 import { useBatchesDay } from '@/hooks/batch/useBatchesDay'
 

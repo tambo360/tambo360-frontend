@@ -16,7 +16,54 @@ export const TIPO_MERMA_LABELS = {
   [TipoMerma.MERMA_DESCONOCIDA]: 'Merma Desconocida',
   [TipoMerma.OTRO]: 'Otro',
 }
+
+/* ─── Fecha de la merma ───
+   El input date trabaja en `YYYY-MM-DD`; el backend recibe `DD/MM/YYYY` y
+   devuelve `fechaCreacion` en ISO. Solo se permite hoy y los 7 días previos. */
+export const MERMA_DIAS_ATRAS = 7
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+const toInputDate = (d: Date) =>
+  `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+
+/** Límites `min`/`max` (YYYY-MM-DD, hora local) para el input de fecha. */
+export function getFechaMermaLimites() {
+  const hoy = new Date()
+  const min = new Date()
+  min.setDate(min.getDate() - MERMA_DIAS_ATRAS)
+  return { min: toInputDate(min), max: toInputDate(hoy) }
+}
+
+/** `YYYY-MM-DD` → `DD/MM/YYYY` */
+export const toApiFecha = (inputDate: string) => {
+  const [y, m, d] = inputDate.split('-')
+  return `${d}/${m}/${y}`
+}
+
+/** `DD/MM/YYYY` → ISO (mediodía local, evita corrimientos de zona horaria) */
+export const apiFechaToIso = (apiFecha: string) => {
+  const [d, m, y] = apiFecha.split('/').map(Number)
+  return new Date(y, m - 1, d, 12, 0, 0).toISOString()
+}
+
+const esFechaPermitida = (value: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const { min, max } = getFechaMermaLimites()
+  return value >= min && value <= max
+}
+
 export const DecreaseSchema = z.object({
+  // Opcional: solo se envía al crear. Entra como YYYY-MM-DD y sale DD/MM/YYYY.
+  fecha: z
+    .string()
+    .optional()
+    .refine(
+      (value) => !value || esFechaPermitida(value),
+      'Solo se permite hoy o hasta 7 días atrás'
+    )
+    .transform((value) => (value ? toApiFecha(value) : undefined))
+    .optional(),
   tipo: z
     .enum(TipoMerma)
     .optional()

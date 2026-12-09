@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Info, Calendar, Clock } from 'lucide-react'
-import { DecreaseData } from '@/types/decrease'
+import { DecreaseData, getFechaMermaLimites } from '@/types/decrease'
 import { useDecreaseForm } from '@/hooks/decrease/useDecreaseForm'
 import { blockNegativeKeys } from '../RodeoCategoriaCard'
 
@@ -35,6 +35,8 @@ interface RegisterMermaModalProps {
   onSave: (data: DecreaseData) => Promise<void>
   isLoading?: boolean
   initialData?: InitialDecreaseData | null
+  /** Cantidad producida del lote: la merma no puede superarla. */
+  maxCantidad?: number
 }
 
 // Scroll oculto (solo fallback en pantallas muy pequeñas)
@@ -50,8 +52,10 @@ const RegisterMermaModal = ({
   onSave,
   isLoading = false,
   initialData = null,
+  maxCantidad,
 }: RegisterMermaModalProps) => {
   const isEditing = Boolean(initialData)
+  const fechaLimites = getFechaMermaLimites()
 
   const fechaRef = useRef<HTMLInputElement>(null)
 
@@ -83,7 +87,7 @@ const RegisterMermaModal = ({
     setObservacion,
     errors,
     handleSubmit,
-  } = useDecreaseForm({ onSave, initialData })
+  } = useDecreaseForm({ onSave, initialData, maxCantidad })
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -130,9 +134,10 @@ const RegisterMermaModal = ({
                       ref={fechaRef}
                       value={fecha}
                       tabIndex={-1}
+                      // Solo hoy y los 7 días anteriores (sin fechas futuras)
+                      min={fechaLimites.min}
+                      max={fechaLimites.max}
                       onClick={openFechaPicker}
-                      // La fecha elegida vive solo en la UI: `POST /mermas` no
-                      // la envía, el backend sigue fijando `fechaCreacion`.
                       onChange={(e) => setFecha(e.target.value)}
                       className={`h-11 ${short}:h-10 w-full bg-gray-50 border-gray-200 rounded-xl text-gray-700 cursor-pointer focus-visible:ring-0 focus-visible:ring-offset-0 pr-10 [&::-webkit-calendar-picker-indicator]:hidden`}
                     />
@@ -145,6 +150,9 @@ const RegisterMermaModal = ({
                       <Calendar className="w-4 h-4" />
                     </button>
                   </div>
+                  {errors.fecha && (
+                    <span className="text-xs text-red-600">{errors.fecha}</span>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label

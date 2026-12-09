@@ -17,11 +17,15 @@ export interface InitialDecreaseData {
   observacion?: string | null
 }
 
-type FieldErrors = Partial<Record<'tipo' | 'cantidad' | 'observacion', string>>
+type FieldErrors = Partial<
+  Record<'fecha' | 'tipo' | 'cantidad' | 'observacion', string>
+>
 
 interface UseDecreaseFormProps {
   onSave: (data: DecreaseData) => Promise<void>
   initialData?: InitialDecreaseData | null
+  /** Cantidad producida del lote: la merma no puede superarla. */
+  maxCantidad?: number
 }
 
 // Respaldo por si el endpoint /mermas/tipos falla o responde vacío
@@ -39,7 +43,11 @@ const getNowParts = () => {
   }
 }
 
-export function useDecreaseForm({ onSave, initialData }: UseDecreaseFormProps) {
+export function useDecreaseForm({
+  onSave,
+  initialData,
+  maxCantidad,
+}: UseDecreaseFormProps) {
   const [{ fecha, hora }, setFechaHora] = useState(getNowParts)
   const [tipo, setTipo] = useState(initialData?.tipo ?? '')
   const [cantidad, setCantidad] = useState(String(initialData?.cantidad ?? ''))
@@ -59,13 +67,19 @@ export function useDecreaseForm({ onSave, initialData }: UseDecreaseFormProps) {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
 
+    const isEditing = Boolean(initialData)
+
+    // La fecha solo se registra al crear (en edición no se modifica).
     const result = DecreaseSchema.safeParse({
+      fecha: isEditing ? undefined : fecha,
       tipo: tipo || undefined,
       cantidad,
       observacion: observacion.trim() || undefined,
     })
 
     const nextErrors: FieldErrors = {}
+
+    if (!isEditing && !fecha) nextErrors.fecha = 'La fecha es requerida'
 
     if (!result.success) {
       for (const issue of result.error.issues) {
@@ -74,6 +88,12 @@ export function useDecreaseForm({ onSave, initialData }: UseDecreaseFormProps) {
       }
     } else if (result.data.cantidad <= 0) {
       nextErrors.cantidad = 'La cantidad debe ser mayor a 0'
+    } else if (
+      maxCantidad !== undefined &&
+      Number.isFinite(maxCantidad) &&
+      result.data.cantidad > maxCantidad
+    ) {
+      nextErrors.cantidad = `La merma no puede superar la cantidad producida del lote (${maxCantidad.toLocaleString('es-AR')} L)`
     }
 
     if (!result.success || Object.keys(nextErrors).length > 0) {
