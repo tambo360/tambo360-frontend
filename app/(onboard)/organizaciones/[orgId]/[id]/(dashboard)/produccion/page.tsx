@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
+import { useParams, useRouter } from 'next/navigation'
 import {
   Plus,
   Search,
@@ -58,7 +59,6 @@ import { currentEstablisment } from '@/lib/offlineId'
 import { hasPendingComplete } from '@/hooks/batch/offlineBatchCache'
 
 // Modales
-import BatchDetailModal from '@/components/shared/dashboard/batch/BatchDetailModal'
 import RegisterMermaModal from '@/components/shared/dashboard/organization/configuration/modals/RegisterMermaidModal'
 import { TipoRodeo } from '@/types/enums'
 
@@ -70,12 +70,15 @@ const TIPO_RODEO: { value: TipoRodeo; label: string }[] = [
 const Produccion: React.FC = () => {
   // Estados de modales
   const [isChangeBatchOpen, setIsChangeBatchOpen] = useState(false)
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
   const [isRegisterMermaOpen, setIsRegisterMermaOpen] = useState(false)
+
+  const router = useRouter()
+  const params = useParams()
+  const orgId = params?.orgId as string
+  const estId = params?.id as string
 
   // Estados de datos seleccionados
   const [selectedBatch, setSelectedBatch] = useState<Lote | null>(null)
-  const [selectedBatchId, setSelectedBatchId] = useState('')
 
   // Estados de filtros y paginación
   const [busqueda, setBusqueda] = useState('')
@@ -89,7 +92,7 @@ const Produccion: React.FC = () => {
   const highlightQuery = busqueda.trim()
 
   // Hook de datos
-  const { data, isPending, error, refetch } = useBatches({
+  const { data, isPending, error } = useBatches({
     filters: {
       numeroLote: searchFilter || undefined,
       orden,
@@ -140,9 +143,9 @@ const Produccion: React.FC = () => {
     setPagina(1)
   }
 
-  const handleOpenDetail = (id: string) => {
-    setSelectedBatchId(id)
-    setIsDetailModalOpen(true)
+  // Ver detalles: navega a la página completa del lote
+  const handleOpenDetail = (idLote: string) => {
+    router.push(`/organizaciones/${orgId}/${estId}/produccion/lote/${idLote}`)
   }
 
   // Registrar merma desde la lista
@@ -547,20 +550,6 @@ const Produccion: React.FC = () => {
         batch={selectedBatch ? selectedBatch : undefined}
       />
 
-      <BatchDetailModal
-        open={isDetailModalOpen}
-        onClose={() => setIsDetailModalOpen(false)}
-        batchId={selectedBatchId}
-        onEditRequest={(batch) => {
-          setIsDetailModalOpen(false)
-          setSelectedBatch(batch)
-          setIsChangeBatchOpen(true)
-        }}
-        onDeleted={() => {
-          refetch()
-        }}
-      />
-
       {/* Registrar merma desde la lista */}
       <RegisterMermaModal
         key={isRegisterMermaOpen ? 'merma-open' : 'merma-closed'}
@@ -571,6 +560,7 @@ const Produccion: React.FC = () => {
         }}
         onSave={handleSaveMermaFromList}
         isLoading={isCreatingMerma}
+        maxCantidad={selectedBatch ? Number(selectedBatch.cantidad) : undefined}
       />
     </div>
   )

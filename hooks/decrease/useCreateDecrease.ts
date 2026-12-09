@@ -1,4 +1,8 @@
-import { DecreaseWithLote, OfflineDecreaseCreate } from '@/types/decrease'
+import {
+  apiFechaToIso,
+  DecreaseWithLote,
+  OfflineDecreaseCreate,
+} from '@/types/decrease'
 import { createDecrease } from '@/utils/api/decrease.api'
 import { queryKeys } from '@/utils/queryKeys'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -26,7 +30,10 @@ export function useCreateDecrease() {
         const payload: OfflineDecreaseCreate = {
           ...values,
           idMerma: tempIdMerma,
-          fechaCreacion: new Date().toISOString(),
+          // Optimista: usa la fecha elegida (DD/MM/YYYY) si existe
+          fechaCreacion: values.fecha
+            ? apiFechaToIso(values.fecha)
+            : new Date().toISOString(),
         }
         applyOptimisticMermaCreate(queryClient, createMermaOffline(payload))
         useDecreaseOutbox.getState().enqueue({
