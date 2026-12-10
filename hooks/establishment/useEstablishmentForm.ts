@@ -16,11 +16,24 @@ import { AxiosError } from 'axios'
 
 type ApiRecord = Record<string, unknown>
 
+// Quita tildes y la ñ para comparar sin depender de cómo venga escrita
+const sinTildes = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+// Lee un campo de la respuesta del backend aunque la clave tenga ñ o tildes
+// (ej. "tipo_ordeñe" y "tipo_ordene" se tratan igual)
+const leerCampo = (obj: ApiRecord, ...claves: string[]): unknown => {
+  const buscadas = claves.map(sinTildes)
+  const clave = Object.keys(obj).find((k) => buscadas.includes(sinTildes(k)))
+  return clave ? obj[clave] : undefined
+}
+
 // Convierte el valor del backend (ej. "BALDE" o "balde") al valor del enum
 const toTipoOrdenie = (raw: unknown): string => {
-  const value = String(raw ?? '')
-    .trim()
-    .toLowerCase()
+  const value = sinTildes(String(raw ?? '').trim()).replace(/\s+/g, '_')
   return Object.values(TipoOrdenie).find((t) => t === value) ?? ''
 }
 
@@ -28,6 +41,8 @@ const toPositiveNumber = (raw: unknown, fallback: number): number => {
   const n = Number(raw)
   return Number.isFinite(n) && n > 0 ? n : fallback
 }
+
+const toText = (raw: unknown): string => String(raw ?? '').trim()
 
 export function useEstablishmentForm() {
   const params = useParams()
@@ -68,15 +83,20 @@ export function useEstablishmentForm() {
       nombre: est?.nombre ?? '',
       // cuencaLechera: est?.provincia ?? '',
       tipoOrdenie: toTipoOrdenie(
-        cfg.tipo_ordeñe ?? cfg.tipoOrdenie ?? cfg.tipo_ordenie
+        leerCampo(cfg, 'tipo_ordeñe', 'tipoOrdenie', 'tipo_ordenie')
       ),
       ordenie_dia: toPositiveNumber(
-        cfg.ordeñe_por_dia ?? cfg.cantOrdenies ?? cfg.cantOrdenie,
+        leerCampo(cfg, 'ordeñe_por_dia', 'cantOrdenies', 'cantOrdenie'),
         1
       ),
-      promLitros: toPositiveNumber(cfg.litros_por_dia ?? cfg.promLitros, 1),
-      provincia: est?.provincia ?? '',
-      localidad: est?.localidad ?? '',
+      promLitros: toPositiveNumber(
+        leerCampo(cfg, 'litros_por_dia', 'promLitros'),
+        1
+      ),
+      // Si el establecimiento no trae la ubicación, usamos la del cuestionario
+      // (el onboarding la guarda ahí) para no mandar vacío al guardar
+      provincia: toText(est?.provincia) || toText(cfg.provincia),
+      localidad: toText(est?.localidad) || toText(cfg.localidad),
     })
   }, [establishmentData, config, reset])
 
@@ -101,11 +121,24 @@ export function useEstablishmentForm() {
         duration: 4000,
       })
     } catch (error) {
-      const message = (error as AxiosError<{ message?: string }>)?.response
-        ?.data?.message
-      toast.error(message ?? 'No se pudieron guardar los cambios', {
-        position: 'top-center',
-      })
+      const body = (
+        error as AxiosError<{
+          message?: string
+          data?: Record<string, string> | null
+        }>
+      )?.response?.data
+
+      // El backend manda el detalle por campo dentro de "data"
+      // (ej. { ordenie_dia: "La cantidad de ordeñes por día no puede ser mayor a 3" })
+      const detalleCampo =
+        body?.data && typeof body.data === 'object'
+          ? Object.values(body.data)[0]
+          : undefined
+
+      toast.error(
+        detalleCampo ?? body?.message ?? 'No se pudieron guardar los cambios',
+        { position: 'top-center' }
+      )
     }
   }
 
