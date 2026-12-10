@@ -3,6 +3,14 @@ import { RolEstablecimiento, TipoOrdenie, VentaLeche } from '@/types/enums'
 import { Organizacion, OrganizacionUsuario } from '@/types/organization'
 import z from 'zod'
 
+// ─── Constantes ────────────────────────────────
+
+// Mismo rango que permite el onboarding (1 a 4 ordeñes por día)
+export const ORDENIES_POR_DIA_MIN = 1
+export const ORDENIES_POR_DIA_MAX = 4
+
+// ─── Schemas ───────────────────────────────────
+
 export const EstablishmentSchema = z.object({
   nombre: z
     .string()
@@ -36,13 +44,24 @@ export const establishmentFormSchema = z.object({
   ordenie_dia: z
     .number('Los ordeñes por día deben ser un número')
     .int('Debe ser un número entero')
-    .min(1, 'Mínimo 1 ordeñe por día'),
+    .min(ORDENIES_POR_DIA_MIN, 'Mínimo 1 ordeñe por día')
+    .max(ORDENIES_POR_DIA_MAX, 'Máximo 4 ordeñes por día'),
   promLitros: z
     .number('El promedio de litros debe ser un número')
     .positive('El promedio de litros debe ser mayor que 0'),
   provincia: z.string().min(1, 'La provincia es requerida'),
   localidad: z.string().min(1, 'La localidad es requerida'),
 })
+
+// ─── Tipos derivados de los schemas ────────────
+
+export type EstablishmentName = z.infer<typeof UpdateEstablishmentSchema>
+export type EstablishmentData = z.infer<typeof EstablishmentSchema> & {
+  organizacionId: string
+}
+export type EstablishmentFormData = z.infer<typeof establishmentFormSchema>
+
+// ─── Payload del PATCH /conf/establecimiento ───
 
 export interface UpdateEstablishmentPayload {
   idEst: string
@@ -56,11 +75,7 @@ export interface UpdateEstablishmentPayload {
   }
 }
 
-export type EstablishmentName = z.infer<typeof UpdateEstablishmentSchema>
-export type EstablishmentData = z.infer<typeof EstablishmentSchema> & {
-  organizacionId: string
-}
-export type EstablishmentFormData = z.infer<typeof establishmentFormSchema>
+// ─── Modelos ───────────────────────────────────
 
 export interface Establecimiento {
   idEstablecimiento: string

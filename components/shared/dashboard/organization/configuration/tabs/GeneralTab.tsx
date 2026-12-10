@@ -8,6 +8,10 @@ import { useLocality } from '@/hooks/ubication/useLocality'
 import { Label } from '@/components/ui/label'
 import { TipoOrdenie } from '@/types/enums'
 import {
+  ORDENIES_POR_DIA_MAX,
+  ORDENIES_POR_DIA_MIN,
+} from '@/types/establishment'
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -32,6 +36,19 @@ const normalize = (text?: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLowerCase()
+
+// Si el valor guardado no aparece en la lista que devuelve la API,
+// lo agrega como opción para que el select lo muestre igual
+function conValorActual<T extends { id: string | number; nombre: string }>(
+  lista: T[] | undefined,
+  actual?: string
+): T[] {
+  const base = lista ?? []
+  if (!actual) return base
+  const existe = base.some((x) => normalize(x.nombre) === normalize(actual))
+  if (existe) return base
+  return [{ id: `actual-${actual}`, nombre: actual } as T, ...base]
+}
 
 export default function GeneralTab() {
   const {
@@ -71,6 +88,16 @@ export default function GeneralTab() {
     [localidad, locality]
   )
 
+  const provinciasOpciones = useMemo(
+    () => conValorActual(province?.provincias, provincia),
+    [province, provincia]
+  )
+
+  const localidadesOpciones = useMemo(
+    () => conValorActual(locality?.municipios, localidad),
+    [locality, localidad]
+  )
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -92,7 +119,7 @@ export default function GeneralTab() {
         </p>
       </div>
 
-      <form onSubmit={submitForm} className="w-full">
+      <form onSubmit={submitForm} noValidate className="w-full">
         {/* Distribución en 2 Columnas principales */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
           {/* Columna Izquierda: Formulario (Ocupa 7 de 12 columnas) */}
@@ -197,7 +224,9 @@ export default function GeneralTab() {
                 </Label>
                 <input
                   type="number"
-                  min={1}
+                  min={ORDENIES_POR_DIA_MIN}
+                  max={ORDENIES_POR_DIA_MAX}
+                  step={1}
                   {...register('ordenie_dia', { valueAsNumber: true })}
                   placeholder="2"
                   className={cn(
@@ -246,7 +275,7 @@ export default function GeneralTab() {
                   Provincia
                 </Label>
                 <Select
-                  value={provinciaOption?.nombre ?? ''}
+                  value={provinciaOption?.nombre ?? provincia ?? ''}
                   onValueChange={(val) => {
                     setValue('provincia', val, {
                       shouldValidate: true,
@@ -259,7 +288,7 @@ export default function GeneralTab() {
                     <SelectValue placeholder="Seleccione una" />
                   </SelectTrigger>
                   <SelectContent>
-                    {province?.provincias.map((p) => (
+                    {provinciasOpciones.map((p) => (
                       <SelectItem key={p.id} value={p.nombre}>
                         {p.nombre}
                       </SelectItem>
@@ -278,7 +307,7 @@ export default function GeneralTab() {
                   Localidad
                 </Label>
                 <Select
-                  value={localidadOption?.nombre ?? ''}
+                  value={localidadOption?.nombre ?? localidad ?? ''}
                   disabled={!provincia}
                   onValueChange={(val) =>
                     setValue('localidad', val, {
@@ -297,7 +326,7 @@ export default function GeneralTab() {
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {locality?.municipios.map((l) => (
+                    {localidadesOpciones.map((l) => (
                       <SelectItem key={l.id} value={l.nombre}>
                         {l.nombre}
                       </SelectItem>
