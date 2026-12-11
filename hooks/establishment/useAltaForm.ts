@@ -13,18 +13,23 @@ export interface RodeoDestino {
   label: string
 }
 
-export interface FilaRaza {
+// Campos del alta en modo RODEO / RODEO_UNICO (diseño de Figma)
+export interface AnimalRodeoForm {
+  categoria: string
+  estado: string
   raza: string
-  cantidad: string
+  peso: string
 }
 
+// Campos del alta en modo INDIVIDUAL (diseño de Figma)
+// "peso" solo es visual: el backend no lo guarda
 export interface AnimalForm {
   codigo: string
   nombre: string
   categoria: string
   estado: string
   raza: string
-  fechaNacimiento: string
+  peso: string
 }
 
 interface Params {
@@ -54,7 +59,12 @@ function aOpciones(lista: any): Opcion[] {
   }))
 }
 
-const FILA_VACIA: FilaRaza = { raza: '', cantidad: '' }
+const ANIMAL_RODEO_VACIO: AnimalRodeoForm = {
+  categoria: '',
+  estado: '',
+  raza: '',
+  peso: '',
+}
 
 const ANIMAL_VACIO: AnimalForm = {
   codigo: '',
@@ -62,7 +72,7 @@ const ANIMAL_VACIO: AnimalForm = {
   categoria: '',
   estado: '',
   raza: '',
-  fechaNacimiento: '',
+  peso: '',
 }
 
 export function useAltaForm({
@@ -88,10 +98,12 @@ export function useAltaForm({
   // Valores del formulario (comunes)
   const [motivo, setMotivo] = useState('')
   const [observacion, setObservacion] = useState('')
-
-  // Valores del formulario (modo rodeo)
   const [destino, setDestino] = useState('')
-  const [filas, setFilas] = useState<FilaRaza[]>([{ ...FILA_VACIA }])
+
+  // Valores del formulario (modo rodeo / rodeo único)
+  const [rodeoAnimal, setRodeoAnimal] = useState<AnimalRodeoForm>({
+    ...ANIMAL_RODEO_VACIO,
+  })
 
   // Valores del formulario (modo individual)
   const [animal, setAnimal] = useState<AnimalForm>({ ...ANIMAL_VACIO })
@@ -137,7 +149,7 @@ export function useAltaForm({
         )
         setObservacion('')
         setDestino('')
-        setFilas([{ ...FILA_VACIA }])
+        setRodeoAnimal({ ...ANIMAL_RODEO_VACIO })
         setAnimal({ ...ANIMAL_VACIO })
       } catch (e) {
         if (activo)
@@ -153,18 +165,9 @@ export function useAltaForm({
     }
   }, [open, motivoInicial])
 
-  // ─── Filas de razas (modo rodeo) ───────────────
-  const agregarFila = () => setFilas((prev) => [...prev, { ...FILA_VACIA }])
-
-  const quitarFila = (i: number) =>
-    setFilas((prev) =>
-      prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev
-    )
-
-  const actualizarFila = (i: number, campo: keyof FilaRaza, valor: string) =>
-    setFilas((prev) =>
-      prev.map((fila, idx) => (idx === i ? { ...fila, [campo]: valor } : fila))
-    )
+  // ─── Campos del animal (modo rodeo / rodeo único) ───
+  const setCampoRodeo = (campo: keyof AnimalRodeoForm, valor: string) =>
+    setRodeoAnimal((prev) => ({ ...prev, [campo]: valor }))
 
   // ─── Campos del animal (modo individual) ───────
   const setCampoAnimal = (campo: keyof AnimalForm, valor: string) =>
@@ -173,6 +176,13 @@ export function useAltaForm({
   // ─── Derivados ─────────────────────────────────
   const esIndividual = tipoSeguimiento === 'INDIVIDUAL'
   const sinOpciones = !loadingForm && !formError && motivos.length === 0
+
+  // Opciones del selector "Destino":
+  // - rodeo / rodeo único: los rodeos del establecimiento (uuid)
+  // - individual: las categorías (en individual destino es lo mismo que categoría)
+  const opcionesDestino: Opcion[] = esIndividual
+    ? categorias
+    : rodeos.map((r) => ({ label: r.label, value: r.idRodeo }))
 
   // ─── Enviar ────────────────────────────────────
   const submit = useCallback(async () => {
@@ -195,6 +205,8 @@ export function useAltaForm({
         return
       }
 
+      // NOTA BACKEND (Facu): en individual "peso" no existe en la DB y "destino"
+      // es lo mismo que "categoria". Ambos están en el diseño pero NO se envían.
       payload = {
         tipoSeguimiento,
         tipo: tipoMovimiento,
@@ -207,42 +219,28 @@ export function useAltaForm({
             categoria: animal.categoria,
             estado: animal.estado,
             raza: animal.raza,
-            fechaNacimiento: animal.fechaNacimiento || undefined,
           },
         ],
       }
     } else {
       if (!destino) {
-        setError('Seleccioná el rodeo de destino.')
+        setError('Seleccioná el destino.')
+        return
+      }
+      if (!rodeoAnimal.raza) {
+        setError('Seleccioná la raza.')
         return
       }
 
-      const razasPayload: { raza: string; cantVacas: number }[] = []
-      for (const fila of filas) {
-        const cant = Number(fila.cantidad)
-        if (!fila.raza) {
-          setError('Seleccioná la raza en todas las filas.')
-          return
-        }
-        if (!Number.isInteger(cant) || cant < 1) {
-          setError('Las cantidades deben ser números enteros mayores a 0.')
-          return
-        }
-        razasPayload.push({ raza: fila.raza, cantVacas: cant })
-      }
-
-      const repetidas = new Set(razasPayload.map((r) => r.raza))
-      if (repetidas.size !== razasPayload.length) {
-        setError('Hay una raza repetida. Usá una sola fila por raza.')
-        return
-      }
-
+      // NOTA BACKEND (Facu): en rodeo y rodeo único el back solo recibe
+      // motivo, destino (uuid del rodeo), razas [{ raza, cantVacas }] y observacion.
+      // Peso, estado y categoría no se envían porque el back no los toma.
       payload = {
         tipoSeguimiento,
         tipo: tipoMovimiento,
         motivo,
         destino,
-        razas: razasPayload,
+        razas: [{ raza: rodeoAnimal.raza, cantVacas: 1 }],
         observacion: observacion.trim() || undefined,
       }
     }
@@ -263,7 +261,7 @@ export function useAltaForm({
     esIndividual,
     animal,
     destino,
-    filas,
+    rodeoAnimal,
     tipoSeguimiento,
     tipoMovimiento,
     onSuccess,
@@ -280,7 +278,7 @@ export function useAltaForm({
 
     // opciones
     motivos,
-    rodeos,
+    opcionesDestino,
     razas,
     categorias,
     estadosSanitarios,
@@ -288,16 +286,14 @@ export function useAltaForm({
     // comunes
     motivo,
     setMotivo,
+    destino,
+    setDestino,
     observacion,
     setObservacion,
 
-    // rodeo
-    destino,
-    setDestino,
-    filas,
-    agregarFila,
-    quitarFila,
-    actualizarFila,
+    // rodeo / rodeo único
+    rodeoAnimal,
+    setCampoRodeo,
 
     // individual
     animal,

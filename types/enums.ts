@@ -41,12 +41,6 @@ export enum TipoMerma {
   OTRO = 'OTRO',
 }
 
-export enum TipoDestino {
-  TANQUE_FRIO = 'TANQUE_FRIO',
-  VENTA = 'VENTA',
-  FABRICA_QUESOS = 'FABRICA_QUESOS',
-}
-
 export enum TipoRodeo {
   ALTA_PRODUCCION = 'ALTA_PRODUCCION',
   BAJA_PRODUCCION = 'BAJA_PRODUCCION',
@@ -79,6 +73,7 @@ export enum GeneralCostType {
   SERVICIOS = 'SERVICIOS',
   VETERINARIO = 'VETERINARIO',
   INMUEBLE = 'INMUEBLE',
+  ALIMENTACION = 'ALIMENTACION',
 }
 export type RolOrganizacion = 'ORG_OWNER' | 'ORG_ADMIN' | 'MEMBER'
 
@@ -102,7 +97,7 @@ export enum TipoOrdenie {
 
 export enum VentaLeche {
   INDUSTRIA = 'INDUSTRIA',
-  COOPERATIVA = 'COOPERTIVA',
+  COOPERATIVA = 'COOPERATIVA',
   ELABORACION_PROPIA = 'ELABORACION_PROPIA',
   VENTA_DIRECTA_MERCADO_LOCAL = 'VENTA_DIRECTA_MERCADO_LOCAL',
 }

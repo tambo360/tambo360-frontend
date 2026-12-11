@@ -55,10 +55,17 @@ export const RegisterSchema = z
           message: 'La contraseña debe tener al menos un caracter especial',
         }
       ),
+    aceptaTerminos: z.boolean().refine((value) => value, {
+      message: 'Debes aceptar los Términos y Condiciones',
+    }),
   })
   .refine((data) => data.contraseña === data.confirmarContraseña, {
     message: 'Las contraseñas no coinciden',
     path: ['confirmarContraseña'],
   })
 
-export type RegisterData = z.infer<typeof RegisterSchema>
+// aceptaTerminos solo se valida en el cliente, no se envía al backend
+export type RegisterData = Omit<
+  z.infer<typeof RegisterSchema>,
+  'aceptaTerminos'
+>

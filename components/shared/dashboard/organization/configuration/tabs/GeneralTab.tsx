@@ -8,6 +8,10 @@ import { useLocality } from '@/hooks/ubication/useLocality'
 import { Label } from '@/components/ui/label'
 import { TipoOrdenie } from '@/types/enums'
 import {
+  ORDENIES_POR_DIA_MAX,
+  ORDENIES_POR_DIA_MIN,
+} from '@/types/establishment'
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -25,16 +29,37 @@ import {
 const formatTipoOrdenieLabel = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ')
 
+// Compara textos sin importar mayúsculas, tildes ni espacios extra
+const normalize = (text?: string) =>
+  (text ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+
+// Si el valor guardado no aparece en la lista que devuelve la API,
+// lo agrega como opción para que el select lo muestre igual
+function conValorActual<T extends { id: string | number; nombre: string }>(
+  lista: T[] | undefined,
+  actual?: string
+): T[] {
+  const base = lista ?? []
+  if (!actual) return base
+  const existe = base.some((x) => normalize(x.nombre) === normalize(actual))
+  if (existe) return base
+  return [{ id: `actual-${actual}`, nombre: actual } as T, ...base]
+}
+
 export default function GeneralTab() {
   const {
     register,
-    handleSubmit,
+    submitForm,
     setValue,
     watch,
     errors,
     isPending,
     isLoading,
-    onSubmit,
+    onCancel,
   } = useEstablishmentForm()
 
   // const cuencaLechera = watch('cuencaLechera')
@@ -43,11 +68,35 @@ export default function GeneralTab() {
   const localidad = watch('localidad')
 
   const { data: province } = useProvince({ name: '' })
-  const idProvince = useMemo(
-    () => province?.provincias.find((p) => p.nombre === provincia)?.id,
+
+  const provinciaOption = useMemo(
+    () =>
+      province?.provincias.find(
+        (p) => normalize(p.nombre) === normalize(provincia)
+      ),
     [provincia, province]
   )
+  const idProvince = provinciaOption?.id
+
   const { data: locality } = useLocality({ id: idProvince, search: '' })
+
+  const localidadOption = useMemo(
+    () =>
+      locality?.municipios.find(
+        (l) => normalize(l.nombre) === normalize(localidad)
+      ),
+    [localidad, locality]
+  )
+
+  const provinciasOpciones = useMemo(
+    () => conValorActual(province?.provincias, provincia),
+    [province, provincia]
+  )
+
+  const localidadesOpciones = useMemo(
+    () => conValorActual(locality?.municipios, localidad),
+    [locality, localidad]
+  )
 
   if (isLoading) {
     return (
@@ -70,7 +119,7 @@ export default function GeneralTab() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="w-full">
+      <form onSubmit={submitForm} noValidate className="w-full">
         {/* Distribución en 2 Columnas principales */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
           {/* Columna Izquierda: Formulario (Ocupa 7 de 12 columnas) */}
@@ -86,6 +135,7 @@ export default function GeneralTab() {
               </Label>
               <input
                 {...register('nombre')}
+                maxLength={50}
                 placeholder="Tambo La Esperanza"
                 className={cn(
                   'h-10 w-full px-3 rounded-lg border text-sm outline-none bg-[#F1F3F5] text-black transition-colors',
@@ -100,7 +150,7 @@ export default function GeneralTab() {
                   <span className="flex items-center justify-center w-4 h-4 rounded-full bg-[#E11D48] text-white text-[10px]">
                     !
                   </span>
-                  Este campo es obligatorio para el registro del sistema
+                  {errors.nombre.message}
                 </div>
               )}
             </div>
@@ -137,10 +187,18 @@ export default function GeneralTab() {
               <Select
                 value={tipoOrdene}
                 onValueChange={(val) =>
-                  setValue('tipoOrdenie', val, { shouldValidate: true })
+                  setValue('tipoOrdenie', val, {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  })
                 }
               >
-                <SelectTrigger className="h-10 w-full bg-[#F1F3F5] text-sm text-black border-gray-200/80 shadow-none">
+                <SelectTrigger
+                  className={cn(
+                    'h-10 w-full bg-[#F1F3F5] text-sm text-black shadow-none',
+                    errors.tipoOrdenie ? 'border-red-500' : 'border-gray-200/80'
+                  )}
+                >
                   <SelectValue placeholder="Seleccione una" />
                 </SelectTrigger>
                 <SelectContent>
@@ -151,6 +209,11 @@ export default function GeneralTab() {
                   ))}
                 </SelectContent>
               </Select>
+              {errors.tipoOrdenie && (
+                <p className="text-xs font-medium text-[#E11D48]">
+                  {errors.tipoOrdenie.message}
+                </p>
+              )}
             </div>
 
             {/* Campos: Ordeñes por día y Promedio de litros */}
@@ -161,8 +224,9 @@ export default function GeneralTab() {
                 </Label>
                 <input
                   type="number"
-                  min={1}
-                  max={3}
+                  min={ORDENIES_POR_DIA_MIN}
+                  max={ORDENIES_POR_DIA_MAX}
+                  step={1}
                   {...register('ordenie_dia', { valueAsNumber: true })}
                   placeholder="2"
                   className={cn(
@@ -211,17 +275,20 @@ export default function GeneralTab() {
                   Provincia
                 </Label>
                 <Select
-                  value={provincia}
+                  value={provinciaOption?.nombre ?? provincia ?? ''}
                   onValueChange={(val) => {
-                    setValue('provincia', val)
-                    setValue('localidad', '')
+                    setValue('provincia', val, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                    setValue('localidad', '', { shouldDirty: true })
                   }}
                 >
                   <SelectTrigger className="h-10 w-full bg-white rounded-full border-slate-300 text-sm text-gray-500 shadow-none">
                     <SelectValue placeholder="Seleccione una" />
                   </SelectTrigger>
                   <SelectContent>
-                    {province?.provincias.map((p) => (
+                    {provinciasOpciones.map((p) => (
                       <SelectItem key={p.id} value={p.nombre}>
                         {p.nombre}
                       </SelectItem>
@@ -240,9 +307,14 @@ export default function GeneralTab() {
                   Localidad
                 </Label>
                 <Select
-                  value={localidad}
+                  value={localidadOption?.nombre ?? localidad ?? ''}
                   disabled={!provincia}
-                  onValueChange={(val) => setValue('localidad', val)}
+                  onValueChange={(val) =>
+                    setValue('localidad', val, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
                 >
                   <SelectTrigger className="h-10 w-full bg-white rounded-full border-slate-300 text-sm text-gray-500 shadow-none">
                     <SelectValue
@@ -254,7 +326,7 @@ export default function GeneralTab() {
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {locality?.municipios.map((l) => (
+                    {localidadesOpciones.map((l) => (
                       <SelectItem key={l.id} value={l.nombre}>
                         {l.nombre}
                       </SelectItem>
@@ -293,6 +365,8 @@ export default function GeneralTab() {
         <div className="flex items-center justify-center gap-4 mt-12 pt-4">
           <button
             type="button"
+            onClick={onCancel}
+            disabled={isPending}
             className="w-40 h-10 text-xs font-bold text-white bg-[#94A3B8] rounded-md hover:bg-[#64748B] tracking-wider transition-colors shadow-sm"
           >
             CANCELAR

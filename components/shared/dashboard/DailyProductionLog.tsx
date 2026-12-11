@@ -1,7 +1,7 @@
 'use client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -12,9 +12,12 @@ import {
 } from '@/components/ui/table'
 import { useState } from 'react'
 import ChangeBatch from '@/components/shared/dashboard/batch/ChangeBatch'
-import BatchDetailModal from '@/components/shared/dashboard/batch/BatchDetailModal'
+import { BatchDetailModal } from '@/components/shared/dashboard/batch/BatchDetails'
 import { Lote } from '@/types/batch'
 import { useBatchesDay } from '@/hooks/batch/useBatchesDay'
+
+// Lotes visibles por página
+const PAGE_SIZE = 5
 
 // Helper: formatea la hora de forma segura
 const formatHora = (fecha?: string | null) => {
@@ -57,6 +60,7 @@ const DailyProductionLog = () => {
   const [open, setOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
   const [selectedBatchId, setSelectedBatchId] = useState('')
+  const [page, setPage] = useState(1)
   const { data, error, isLoading } = useBatchesDay()
 
   // ✅ El array está en data.data.lotes (o data.data dependiendo del hook)
@@ -67,6 +71,19 @@ const DailyProductionLog = () => {
     : Array.isArray(raw?.data)
       ? raw.data
       : []
+
+  // Más recientes primero; se muestran PAGE_SIZE por página.
+  const lotesOrdenados = [...lotes].sort(
+    (a, b) =>
+      new Date(b.fechaProduccion).getTime() -
+      new Date(a.fechaProduccion).getTime()
+  )
+  const totalPages = Math.max(1, Math.ceil(lotesOrdenados.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const lotesPagina = lotesOrdenados.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  )
 
   const hasLotes = lotes.length > 0
   const isEmpty = !isLoading && !error && lotes.length === 0
@@ -123,7 +140,7 @@ const DailyProductionLog = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {lotes.map((batch: Lote) => (
+              {lotesPagina.map((batch: Lote) => (
                 <TableRow key={batch.idLote}>
                   <TableCell>
                     #{String(batch.numeroLote).padStart(3, '0')}
@@ -147,6 +164,36 @@ const DailyProductionLog = () => {
               ))}
             </TableBody>
           </Table>
+        ) : null}
+
+        {totalPages > 1 ? (
+          <div className="mt-4 flex items-center justify-between">
+            <span className="text-xs text-gray-400">
+              Página {currentPage} de {totalPages} · {lotes.length} lotes
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-8 rounded-lg"
+                disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}
+                aria-label="Página anterior"
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-8 rounded-lg"
+                disabled={currentPage === totalPages}
+                onClick={() => setPage(currentPage + 1)}
+                aria-label="Página siguiente"
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+          </div>
         ) : null}
 
         {isEmpty ? (

@@ -9,14 +9,34 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useProductionVsLoss } from '@/hooks/dashboard/useProductionVsLoss'
-import { GraphParams } from '@/types/dashboard'
 import { Button } from '@/components/ui/button'
 import { Plus } from 'lucide-react'
 import ChangeBatch from '@/components/shared/dashboard/batch/ChangeBatch'
 
 // Colores tomados del diseño de Figma
-const COLOR_PRODUCCION = '#52C49A'
-const COLOR_MERMA = '#2F3FD0'
+const COLOR_PRODUCCION = '#8FE0EC' // celeste
+const COLOR_MERMA = '#52A58F' // verde
+
+// Por ahora solo manejamos leche (decisión del diseño)
+const PRODUCTO = 'leches' as const
+
+// El backend manda 7 puntos (6 meses anteriores + el actual).
+// El periodo filtra cuántos de esos puntos se muestran.
+const PERIODOS = [
+  { value: '2', label: '2 meses' },
+  { value: '3', label: '3 meses' },
+  { value: '4', label: '4 meses' },
+  { value: '5', label: '5 meses' },
+  { value: '6', label: '6 meses' },
+] as const
+
+type Periodo = (typeof PERIODOS)[number]['value']
+
+// Máximo de meses seleccionable: define el ancho fijo del gráfico
+const MAX_MESES = 6
+
+// Meses que se muestran mientras no se elige ningún periodo
+const MESES_POR_DEFECTO = 5
 
 const formatTick = (tick: number) =>
   tick >= 1000000
@@ -25,13 +45,46 @@ const formatTick = (tick: number) =>
       ? `${(tick / 1000).toFixed(0)}k`
       : String(tick)
 
+// Rectángulo con las esquinas de arriba redondeadas y la base plana
+const topRoundedRect = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) => {
+  const radius = Math.min(r, w / 2, h)
+  return [
+    `M ${x} ${y + h}`,
+    `L ${x} ${y + radius}`,
+    `Q ${x} ${y} ${x + radius} ${y}`,
+    `L ${x + w - radius} ${y}`,
+    `Q ${x + w} ${y} ${x + w} ${y + radius}`,
+    `L ${x + w} ${y + h}`,
+    'Z',
+  ].join(' ')
+}
+
 const ComparacionHistorica = () => {
   const [open, setOpen] = useState(false)
-  const [producto, setProducto] = useState<GraphParams['producto']>('leches')
+  // '' = sin elegir: el selector muestra "Periodo"
+  const [periodo, setPeriodo] = useState<Periodo | ''>('')
 
-  const { points, hasLots, isPending, isError } = useProductionVsLoss(producto)
+  const mesesVisibles = periodo ? Number(periodo) : MESES_POR_DEFECTO
 
-  const hasData = hasLots && points.length > 0
+  const {
+    points: allPoints,
+    hasLots,
+    isPending,
+    isError,
+  } = useProductionVsLoss(PRODUCTO)
+
+  const points = useMemo(
+    () => allPoints.slice(-mesesVisibles),
+    [allPoints, mesesVisibles]
+  )
+
+  const hasData = hasLots && allPoints.length > 0
 
   const { yMax, yTicks } = useMemo(() => {
     // La altura de cada barra es producción + merma (apiladas)
@@ -57,12 +110,17 @@ const ComparacionHistorica = () => {
   const PAD_TOP = 20
   const PAD_RIGHT = 20
   const X_LABEL_H = 30
+  const BAR_RADIUS = 6
 
   const barAreaH = CHART_H - PAD_TOP
   const baseY = PAD_TOP + barAreaH
   const toY = (val: number) => PAD_TOP + barAreaH - (val / yMax) * barAreaH
 
-  const svgW = Y_AXIS_W + (points.length || 6) * (BAR_W + BAR_GAP) + PAD_RIGHT
+  // El ancho se calcula siempre con el máximo de meses (6) para que las barras
+  // mantengan el mismo tamaño sin importar el periodo; si hay menos, se centran.
+  const SLOT_W = BAR_W + BAR_GAP
+  const svgW = Y_AXIS_W + MAX_MESES * SLOT_W + PAD_RIGHT
+  const offsetX = ((MAX_MESES - points.length) * SLOT_W) / 2
   const svgH = CHART_H + X_LABEL_H
 
   return (
@@ -99,22 +157,25 @@ const ComparacionHistorica = () => {
               <CardTitle className="text-lg font-bold text-slate-800">
                 Comparación histórica
               </CardTitle>
-              <p className="text-muted-foreground text-xs">
-                Producción y merma de los últimos 6 meses y el mes actual
+              <p className="text-muted-foreground text-xs mt-1">
+                Leche | Producción
               </p>
             </div>
 
             <div className="flex gap-2 w-full sm:w-auto">
               <Select
-                value={producto}
-                onValueChange={(v: GraphParams['producto']) => setProducto(v)}
+                value={periodo}
+                onValueChange={(v: Periodo) => setPeriodo(v)}
               >
-                <SelectTrigger size="sm" className="w-27.5 capitalize">
-                  <SelectValue placeholder="Producto" />
+                <SelectTrigger size="sm" className="w-32">
+                  <SelectValue placeholder="Periodo" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="leches">Leches</SelectItem>
-                  <SelectItem value="quesos">Quesos</SelectItem>
+                  {PERIODOS.map((p) => (
+                    <SelectItem key={p.value} value={p.value}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -149,10 +210,11 @@ const ComparacionHistorica = () => {
                 ))}
 
                 {points.map((d, i) => {
-                  const x = Y_AXIS_W + i * (BAR_W + BAR_GAP) + BAR_GAP / 2
+                  const x = Y_AXIS_W + offsetX + i * SLOT_W + BAR_GAP / 2
                   const total = d.produccion + d.merma
                   const prodH = (d.produccion / yMax) * barAreaH
                   const mermaH = (d.merma / yMax) * barAreaH
+                  const hasMerma = d.merma > 0
 
                   return (
                     <g
@@ -171,24 +233,38 @@ const ComparacionHistorica = () => {
                         />
                       ) : (
                         <>
-                          {/* Producción (verde), abajo */}
-                          <rect
-                            x={x}
-                            y={baseY - prodH}
-                            width={BAR_W}
-                            height={prodH}
-                            fill={COLOR_PRODUCCION}
-                            rx="3"
-                          />
-                          {/* Merma (azul), apilada encima */}
-                          {d.merma > 0 && (
+                          {/* Producción (celeste), abajo */}
+                          {hasMerma ? (
                             <rect
                               x={x}
-                              y={baseY - prodH - mermaH}
+                              y={baseY - prodH}
                               width={BAR_W}
-                              height={mermaH}
+                              height={prodH}
+                              fill={COLOR_PRODUCCION}
+                            />
+                          ) : (
+                            <path
+                              d={topRoundedRect(
+                                x,
+                                baseY - prodH,
+                                BAR_W,
+                                prodH,
+                                BAR_RADIUS
+                              )}
+                              fill={COLOR_PRODUCCION}
+                            />
+                          )}
+                          {/* Merma (verde), apilada encima */}
+                          {hasMerma && (
+                            <path
+                              d={topRoundedRect(
+                                x,
+                                baseY - prodH - mermaH,
+                                BAR_W,
+                                mermaH,
+                                BAR_RADIUS
+                              )}
                               fill={COLOR_MERMA}
-                              rx="3"
                             />
                           )}
                         </>
@@ -209,20 +285,20 @@ const ComparacionHistorica = () => {
             </div>
 
             {/* Leyenda */}
-            <div className="flex items-center justify-center gap-6 pb-2 text-xs text-slate-500">
+            <div className="flex items-center gap-6 pb-2 pl-14 text-xs text-slate-500">
               <span className="flex items-center gap-2">
                 <span
                   className="inline-block size-2.5 rounded-sm"
                   style={{ backgroundColor: COLOR_PRODUCCION }}
                 />
-                Producción
+                Producción actual
               </span>
               <span className="flex items-center gap-2">
                 <span
                   className="inline-block size-2.5 rounded-sm"
                   style={{ backgroundColor: COLOR_MERMA }}
                 />
-                Merma
+                Merma actual
               </span>
             </div>
           </CardContent>

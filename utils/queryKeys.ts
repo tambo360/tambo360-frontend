@@ -1,5 +1,5 @@
 import { BatchFilters } from '@/types/batch'
-import { GraphParams } from '@/types/dashboard'
+import { GeneralCostsPeriod, GraphParams } from '@/types/dashboard'
 
 export const baseKeys = {
   auth: ['auth'] as const,
@@ -94,6 +94,12 @@ export const dashboardKeys = {
     [...baseKeys.dashboard, 'graph', params] as const,
   current: () => [...baseKeys.dashboard, 'current'] as const,
   freeLiters: () => [...baseKeys.dashboard, 'freeLiters'] as const,
+  // Gráfico de costos generales (GET /dashboard/costos-generales).
+  // `generalCostsChartAll` sirve para invalidar todos los períodos a la vez.
+  generalCostsChartAll: () =>
+    [...baseKeys.dashboard, 'generalCostsChart'] as const,
+  generalCostsChart: (periodo: GeneralCostsPeriod) =>
+    [...baseKeys.dashboard, 'generalCostsChart', periodo] as const,
 }
 
 export const organizationKeys = {

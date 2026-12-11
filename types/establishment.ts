@@ -3,6 +3,14 @@ import { RolEstablecimiento, TipoOrdenie, VentaLeche } from '@/types/enums'
 import { Organizacion, OrganizacionUsuario } from '@/types/organization'
 import z from 'zod'
 
+// ─── Constantes ────────────────────────────────
+
+// Mismo rango que permite el onboarding (1 a 4 ordeñes por día)
+export const ORDENIES_POR_DIA_MIN = 1
+export const ORDENIES_POR_DIA_MAX = 4
+
+// ─── Schemas ───────────────────────────────────
+
 export const EstablishmentSchema = z.object({
   nombre: z
     .string()
@@ -28,22 +36,32 @@ export const establishmentFormSchema = z.object({
     .string()
     .min(5, 'El nombre del establecimiento debe tener al menos 5 caracteres')
     .max(
-      100,
-      'El nombre del establecimiento no puede tener más de 100 caracteres'
+      50,
+      'El nombre del establecimiento no puede tener más de 50 caracteres'
     ),
   // cuencaLechera: z.string().min(1, 'La cuenca lechera es requerida'),
   tipoOrdenie: z.string().min(1, 'El tipo de ordeñe es requerido'),
   ordenie_dia: z
     .number('Los ordeñes por día deben ser un número')
     .int('Debe ser un número entero')
-    .min(1, 'Mínimo 1 ordeñe por día')
-    .max(3, 'Máximo 3 ordeñes por día'),
+    .min(ORDENIES_POR_DIA_MIN, 'Mínimo 1 ordeñe por día')
+    .max(ORDENIES_POR_DIA_MAX, 'Máximo 4 ordeñes por día'),
   promLitros: z
     .number('El promedio de litros debe ser un número')
     .positive('El promedio de litros debe ser mayor que 0'),
   provincia: z.string().min(1, 'La provincia es requerida'),
   localidad: z.string().min(1, 'La localidad es requerida'),
 })
+
+// ─── Tipos derivados de los schemas ────────────
+
+export type EstablishmentName = z.infer<typeof UpdateEstablishmentSchema>
+export type EstablishmentData = z.infer<typeof EstablishmentSchema> & {
+  organizacionId: string
+}
+export type EstablishmentFormData = z.infer<typeof establishmentFormSchema>
+
+// ─── Payload del PATCH /conf/establecimiento ───
 
 export interface UpdateEstablishmentPayload {
   idEst: string
@@ -57,11 +75,7 @@ export interface UpdateEstablishmentPayload {
   }
 }
 
-export type EstablishmentName = z.infer<typeof UpdateEstablishmentSchema>
-export type EstablishmentData = z.infer<typeof EstablishmentSchema> & {
-  organizacionId: string
-}
-export type EstablishmentFormData = z.infer<typeof establishmentFormSchema>
+// ─── Modelos ───────────────────────────────────
 
 export interface Establecimiento {
   idEstablecimiento: string

@@ -1,15 +1,15 @@
 'use client'
 
-import React, { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Plus,
   ChevronLeft,
   ChevronRight,
-  Utensils,
-  FileText,
-  TrendingUp,
   Loader2,
   CloudOff,
+  SearchX,
+  Pencil,
+  Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -25,8 +25,23 @@ import RegisterNewCost from '@/components/shared/dashboard/generalCost/RegisterN
 import { useGeneralCosts } from '@/hooks/generalCost/useGeneralCosts'
 import { useGeneralCostsSummary } from '@/hooks/generalCost/useGeneralCostsSummary'
 import { useMonthPeriod } from '@/hooks/generalCost/useMonthPeriod'
-import { GeneralCost } from '@/types/generalCost'
+import { useDeleteGeneralCost } from '@/hooks/generalCost/useDeleteGeneralCost'
+import {
+  ALL,
+  DATE_OPTIONS,
+  VALUE_OPTIONS,
+  useCostsTable,
+} from '@/hooks/generalCost/useCostsTable'
+import { GENERAL_COST_TYPE_LABELS, GeneralCost } from '@/types/generalCost'
+import { GeneralCostType } from '@/types/enums'
 import { formatShortDate } from '@/utils/formatDate'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 const capitalize = (text: string): string => {
   if (!text) return text
@@ -34,8 +49,6 @@ const capitalize = (text: string): string => {
   return lower.charAt(0).toUpperCase() + lower.slice(1)
 }
 
-// Busca la lista de costos sin importar si el backend la devuelve
-// directo, dentro de `data`, o dentro de otro campo de `data`.
 const extractCosts = (payload: unknown): GeneralCost[] => {
   if (Array.isArray(payload)) return payload as GeneralCost[]
   const inner = (payload as { data?: unknown } | undefined)?.data
@@ -49,11 +62,24 @@ const extractCosts = (payload: unknown): GeneralCost[] => {
 
 export interface GeneralCostRow {
   id: string
+  rawDate: string
   date: string
   costType: string
   description: string
   amount: number
+  isAutomatic?: boolean
+  soloLectura?: boolean
 }
+
+const formatMoney = (value: number) => value.toLocaleString('es-AR')
+const formatDecimal = (value: number) =>
+  value.toLocaleString('es-AR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+
+const FILTER_TRIGGER =
+  'h-9 rounded-md border-gray-200 text-xs bg-white shadow-sm w-full sm:w-auto'
 
 const GeneralCosts = () => {
   const [openRegister, setOpenRegister] = useState(false)
@@ -61,54 +87,75 @@ const GeneralCosts = () => {
   const { data: costsData, isPending: isCostsPending } = useGeneralCosts(period)
   const { data: summary } = useGeneralCostsSummary(period)
 
-  // TEMPORAL: borrar cuando confirmemos la forma de la respuesta
-  console.log('costsData:', costsData)
+  const { mutate: deleteCost, isPending: isDeleting } = useDeleteGeneralCost()
 
-  const onNewCostClick = () => {
-    setOpenRegister(true)
+  const rows: GeneralCostRow[] = useMemo(
+    () =>
+      extractCosts(costsData).map((c) => ({
+        id: c.idCostoGeneral,
+        rawDate: c.fecha,
+        date: formatShortDate(c.fecha),
+        costType: c.tipoCosto,
+        description: c.descripcion ?? '-',
+        amount: Number(c.monto),
+        isAutomatic: c.automatico,
+        soloLectura: c.soloLectura,
+      })),
+    [costsData]
+  )
+
+  const table = useCostsTable(rows)
+
+  const onNewCostClick = () => setOpenRegister(true)
+
+  const handlePrevMonth = () => {
+    table.resetPage()
+    goPrev()
   }
 
-  const rawCosts: GeneralCost[] = extractCosts(costsData)
+  const handleNextMonth = () => {
+    table.resetPage()
+    goNext()
+  }
 
-  const rows: GeneralCostRow[] = rawCosts.map((c) => ({
-    id: c.idCostoGeneral,
-    date: formatShortDate(c.fecha),
-    costType: c.tipoCosto,
-    description: c.descripcion ?? '-',
-    amount: Number(c.monto),
-  }))
+  const handleDelete = (id: string) => {
+    if (window.confirm('¿Estás seguro de que deseas eliminar este gasto?')) {
+      deleteCost(id)
+    }
+  }
 
-  const loading = isCostsPending
+  const loading = isCostsPending || isDeleting
   const foodCostValue = summary?.gastoAlimentacion ?? 0
   const prorrateoValue = summary?.prorrateoPromedio ?? 0
   const generalCostsValue = summary?.gastoCostosGenerales ?? 0
 
   return (
-    <div className="flex flex-col w-full gap-6 sm:gap-8 animate-in fade-in duration-500 bg-[#F9FAFB] p-4 sm:p-8 rounded-2xl">
+    // El overflow-hidden en el contenedor principal evita cualquier scroll fantasma
+    <div className="flex flex-col w-full gap-6 sm:gap-8 animate-in fade-in duration-500 bg-[#F9FAFB] p-4 sm:p-8 rounded-2xl overflow-hidden">
       {/* TÍTULO PRINCIPAL + SELECTOR DE MES */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-gray-900">
           Costos Generales
         </h1>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8 rounded-lg border-gray-200"
-            onClick={goPrev}
+            className="h-8 w-8 rounded-lg border-gray-200 bg-white"
+            onClick={handlePrevMonth}
             aria-label="Mes anterior"
           >
             <ChevronLeft className="w-4 h-4 text-gray-600" />
           </Button>
-          <span className="min-w-36 text-center text-sm font-semibold text-gray-800">
+          <span className="min-w-32 text-center text-sm font-semibold text-gray-800">
             {label}
           </span>
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8 rounded-lg border-gray-200"
-            onClick={goNext}
+            className="h-8 w-8 rounded-lg border-gray-200 bg-white"
+            onClick={handleNextMonth}
             disabled={isCurrentMonth}
             aria-label="Mes siguiente"
           >
@@ -117,83 +164,102 @@ const GeneralCosts = () => {
         </div>
       </div>
 
-      {/* TARJETAS SUPERIORES DINÁMICAS */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Tarjeta 1: Gasto Alimentación */}
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-6 shadow-sm flex flex-col justify-between relative">
-          <div className="flex items-center justify-between mb-4">
-            <div className="p-2.5 bg-gray-50 rounded-xl text-gray-700">
-              <Utensils className="w-5 h-5" />
-            </div>
-            <TrendingUp className="w-4 h-4 text-gray-400" />
-          </div>
-          <div>
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-              Gasto Alimentación
-            </span>
-            <h2 className="text-2xl font-extrabold text-gray-900 mt-1">
-              $ {foodCostValue.toLocaleString('es-AR')}
-            </h2>
-          </div>
+      {/* TARJETAS SUPERIORES */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+        <div className="bg-linear-to-br from-white to-[#f0f9ff] border border-gray-100 rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col justify-between">
+          <span className="text-xs font-medium text-gray-500">
+            Costos de alimentación
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
+            ${formatMoney(foodCostValue)}
+          </h2>
         </div>
 
-        {/* Tarjeta 2: Otros costos */}
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-4">
-            <div className="p-2.5 bg-gray-50 rounded-xl text-gray-700">
-              <FileText className="w-5 h-5" />
-            </div>
-          </div>
-          <div>
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-              Otros costos (fijos/var)
-            </span>
-            <h2 className="text-2xl font-extrabold text-gray-900 mt-1">
-              $ {generalCostsValue.toLocaleString('es-AR')}
-            </h2>
-          </div>
+        <div className="bg-linear-to-br from-white to-[#f0f9ff] border border-gray-100 rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col justify-between">
+          <span className="text-xs font-medium text-gray-500">
+            Otros costos
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
+            ${formatMoney(generalCostsValue)}
+          </h2>
         </div>
 
-        {/* Tarjeta 3: Costo Prorrateo (Verde) */}
-        <div className="bg-[#1B4D3E] border border-[#1B4D3E] rounded-2xl p-6 shadow-sm flex flex-col text-white relative overflow-hidden">
-          <div className="flex items-center justify-between mb-3">
-            <TrendingUp className="w-8 h-8 text-white" />
-            <span className="bg-[#80B718] text-white text-[14px] font-bold px-3 py-1 rounded-full">
-              Cálculo en vivo
-            </span>
-          </div>
-          <div className="mt-4">
-            <span className="font-semibold">Costo Prorrateo/Lote</span>
-            <h2 className="text-xl font-semibold text-white mt-3">
-              ${prorrateoValue.toFixed(2)}/ Lt
-            </h2>
-          </div>
-          <div className="absolute right-5 bottom-4 flex items-end gap-1 opacity-20 pointer-events-none">
-            <div className="w-5 h-14 bg-white rounded-t rounded-b"></div>
-            <div className="w-5 h-10 bg-white rounded-t rounded-b"></div>
-            <div className="w-5 h-22 bg-white rounded-t rounded-b"></div>
-            <div className="w-5 h-22 bg-white rounded-t rounded-b"></div>
-          </div>
+        <div className="bg-linear-to-br from-white to-[#f0f9ff] border border-gray-100 rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col justify-between">
+          <span className="text-xs font-medium text-gray-500">
+            Costo Prorrateo/Lote
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
+            ${formatDecimal(prorrateoValue)}/Lt
+          </h2>
         </div>
       </div>
 
-      {/* SECCIÓN HISTORIAL DE GASTOS Y TABLA */}
+      {/* HISTORIAL DE GASTOS */}
       <Card className="border-gray-200 shadow-sm overflow-hidden rounded-2xl bg-white gap-0 py-0">
-        <CardHeader className="border-b border-gray-100 bg-white p-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <CardHeader className="bg-white p-4 sm:p-6 pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <CardTitle className="text-lg font-bold text-gray-900">
               Historial de Gastos
             </CardTitle>
 
             <Button
               onClick={onNewCostClick}
-              className="bg-[#1B4D3E] hover:bg-[#153c31] text-white font-semibold rounded-xl px-4 py-2 flex items-center gap-2 shadow-sm transition-all"
+              className="bg-[#659711] hover:bg-[#537d0d] text-white font-semibold rounded-md px-4 sm:px-8 h-10 sm:h-12 flex items-center justify-center gap-2 shadow-sm transition-all w-full sm:w-auto"
             >
               <Plus className="w-4 h-4" />
-              Nuevo Gasto
+              Nuevo costo
             </Button>
           </div>
         </CardHeader>
+
+        {/* FILTROS (Se apilan en celular, se alinean a la derecha en PC) */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap justify-end gap-2 sm:gap-3 px-4 sm:px-6 pb-4 bg-white">
+          <Select value={table.dateFilter} onValueChange={table.setDateFilter}>
+            <SelectTrigger className={FILTER_TRIGGER}>
+              <SelectValue placeholder="Todas las fechas" />
+            </SelectTrigger>
+            <SelectContent>
+              {DATE_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={table.valueFilter}
+            onValueChange={table.setValueFilter}
+          >
+            <SelectTrigger className={FILTER_TRIGGER}>
+              <SelectValue placeholder="Todos los valores" />
+            </SelectTrigger>
+            <SelectContent>
+              {VALUE_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={table.categoryFilter}
+            onValueChange={table.setCategoryFilter}
+          >
+            <SelectTrigger className={FILTER_TRIGGER}>
+              <SelectValue placeholder="Todas las categorías" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Todas las categorías</SelectItem>
+              {Object.values(GeneralCostType).map((costType) => (
+                <SelectItem key={costType} value={costType}>
+                  {GENERAL_COST_TYPE_LABELS[costType] || costType}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         <CardContent className="p-0">
           {loading ? (
@@ -201,58 +267,143 @@ const GeneralCosts = () => {
               <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
             </div>
           ) : rows.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 px-6 gap-4 bg-white w-full text-center">
+            <div className="flex flex-col items-center justify-center py-16 px-4 gap-4 bg-white w-full text-center">
               <CloudOff className="w-10 h-10 text-gray-300" />
               <p className="text-sm text-gray-400 font-medium">
                 No hay registros en el historial de gastos de {label}.
               </p>
             </div>
+          ) : table.totalRows === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 px-4 gap-4 bg-white w-full text-center">
+              <SearchX className="w-10 h-10 text-gray-300" />
+              <p className="text-sm text-gray-400 font-medium">
+                No hay gastos que coincidan con los filtros elegidos.
+              </p>
+              <Button
+                variant="outline"
+                className="h-9 rounded-md text-xs"
+                onClick={table.clearFilters}
+              >
+                Limpiar filtros
+              </Button>
+            </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table className="min-w-155">
-                <TableHeader className="bg-gray-50/70">
-                  <TableRow>
-                    <TableHead className="text-left font-bold text-gray-400 uppercase text-xs tracking-wider py-4 pl-6">
+            <div className="w-full">
+              {/* table-fixed obliga a las columnas a ajustarse al 100% del ancho */}
+              <Table className="w-full table-fixed">
+                <colgroup>
+                  <col className="w-[15%]" />
+                  <col className="w-[22%]" />
+                  <col className="w-auto" />
+                  <col className="w-[18%]" />
+                  <col className="w-[15%] sm:w-[15%]" />
+                </colgroup>
+                <TableHeader className="bg-[#E8EEF5]">
+                  <TableRow className="border-0">
+                    <TableHead className="text-left font-bold text-gray-900 text-[10px] sm:text-xs py-3 pl-2 sm:pl-6 whitespace-normal">
                       Fecha
                     </TableHead>
-                    <TableHead className="text-left font-bold text-gray-400 uppercase text-xs tracking-wider">
-                      Tipo de Gasto
+                    <TableHead className="text-left font-bold text-gray-900 text-[10px] sm:text-xs whitespace-normal">
+                      Tipo
                     </TableHead>
-                    <TableHead className="text-left font-bold text-gray-400 uppercase text-xs tracking-wider">
+                    <TableHead className="text-left font-bold text-gray-900 text-[10px] sm:text-xs whitespace-normal">
                       Descripción
                     </TableHead>
-                    <TableHead className="text-left font-bold text-gray-400 uppercase text-xs tracking-wider pr-6">
+                    <TableHead className="text-right font-bold text-gray-900 text-[10px] sm:text-xs whitespace-normal">
                       Valor
+                    </TableHead>
+                    <TableHead className="text-center font-bold text-gray-900 text-[10px] sm:text-xs pr-2 sm:pr-6 whitespace-normal">
+                      Acciones
                     </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {rows.map((g) => (
+                  {table.pageRows.map((g) => (
                     <TableRow
                       key={g.id}
                       className="border-b border-gray-100 hover:bg-gray-50/50"
                     >
-                      <TableCell className="text-xs font-bold text-gray-800 py-4 pl-6">
+                      <TableCell className="text-[10px] sm:text-xs text-gray-800 py-3 pl-2 sm:pl-6 break-words whitespace-normal">
                         {g.date}
                       </TableCell>
-                      <TableCell className="text-xs">
-                        <span className="inline-block bg-[#29845A80] text-black font-semibold px-3 py-1 rounded-full text-[11px]">
-                          {capitalize(g.costType)}
-                        </span>
+                      <TableCell className="text-[10px] sm:text-xs font-bold text-[#14532D] break-words whitespace-normal">
+                        {capitalize(g.costType)}
                       </TableCell>
-                      <TableCell
-                        className="text-xs font-medium text-gray-600 max-w-60 truncate"
-                        title={g.description}
-                      >
+                      <TableCell className="text-[10px] sm:text-xs text-gray-800 break-words whitespace-normal">
                         {g.description}
                       </TableCell>
-                      <TableCell className="text-xs font-extrabold text-gray-900 pr-6">
-                        $ {g.amount.toLocaleString('es-AR')}
+                      <TableCell className="text-[10px] sm:text-xs text-gray-900 text-right break-words whitespace-normal">
+                        $ {formatMoney(g.amount)}
+                      </TableCell>
+
+                      {/* CELDA DE ACCIONES (Botones en columna en celular, en fila en PC) */}
+                      <TableCell className="text-center pr-2 sm:pr-6">
+                        {!g.isAutomatic && !g.soloLectura ? (
+                          <div className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400 hover:text-[#659711] hover:bg-[#659711]/10 transition-colors duration-200"
+                              onClick={() =>
+                                alert(
+                                  'Aquí abriremos el modal de editar pronto'
+                                )
+                              }
+                              title="Editar"
+                            >
+                              <Pencil className="w-3 h-3 sm:w-4 sm:h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400 hover:text-[#659711] hover:bg-[#659711]/10 transition-colors duration-200"
+                              onClick={() => handleDelete(g.id)}
+                              disabled={isDeleting}
+                              title="Eliminar"
+                            >
+                              <Trash2 className="w-3 h-3 sm:w-4 sm:h-4" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-gray-400">-</span>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
+            </div>
+          )}
+
+          {/* PAGINACIÓN */}
+          {table.totalRows > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 py-4 bg-white border-t border-gray-100">
+              <span className="text-[10px] sm:text-xs text-gray-500 text-center sm:text-left">
+                Página {table.page} de {table.totalPages} • {table.totalRows}{' '}
+                registros
+              </span>
+              <div className="flex gap-1.5">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded border-[#B6C8E0] bg-[#EEF3FA]"
+                  onClick={table.goPrevPage}
+                  disabled={table.page === 1}
+                  aria-label="Página anterior"
+                >
+                  <ChevronLeft className="w-4 h-4 text-gray-500" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded border-[#B6C8E0] bg-[#EEF3FA]"
+                  onClick={table.goNextPage}
+                  disabled={table.page >= table.totalPages}
+                  aria-label="Página siguiente"
+                >
+                  <ChevronRight className="w-4 h-4 text-gray-500" />
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>

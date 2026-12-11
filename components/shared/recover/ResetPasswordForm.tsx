@@ -228,7 +228,7 @@ const ResetPasswordForm: React.FC = () => {
             <div className="space-y-4">
               <RecoverAccountHeader
                 title={'Revisa tu email'}
-                description={`Enviamos un enlace  para restablecer tu contrasña a ${userEmail}. Hacé click en el enlace para  cambiar tu clave.`}
+                description={`Enviamos un enlace para restablecer tu contraseña a ${userEmail}. Hacé click en el enlace para cambiar tu clave.`}
               />
               <div className="w-full space-y-4 pb-7">
                 <Button
@@ -244,6 +244,15 @@ const ResetPasswordForm: React.FC = () => {
                     : secondsLeft > 0
                       ? `Reenviar enlace (${Math.floor(secondsLeft / 60)}:${(secondsLeft % 60).toString().padStart(2, '0')})`
                       : 'Reenviar enlace'}
+                </Button>
+                <Button
+                  type="button"
+                  className="w-full h-14 bg-[#0B1001] hover:bg-[#2F3427] text-white"
+                  onClick={() => setStep(1)}
+                  disabled={isSendingEmail}
+                  data-testid="change-email-button"
+                >
+                  Cambiar email
                 </Button>
               </div>
             </div>
@@ -271,7 +280,9 @@ const ResetPasswordForm: React.FC = () => {
                 <div className="relative">
                   <Input
                     type={showPass ? 'text' : 'password'}
-                    {...passForm.register('contraseña')}
+                    {...passForm.register('contraseña', {
+                      deps: ['confirmarContraseña'],
+                    })}
                     className={`h-14 ${passForm.formState.submitCount > 0 && passForm.formState.errors.contraseña ? 'border-[#F87171] bg-[#FCE8E5]/30' : 'border-[#D1CFCA] bg-[#F9F9F7]'}`}
                     disabled={isResetting}
                     data-testid="new-password-input"
@@ -314,7 +325,9 @@ const ResetPasswordForm: React.FC = () => {
                 <div className="relative">
                   <Input
                     type={showConfirmPass ? 'text' : 'password'}
-                    {...passForm.register('confirmarContraseña')}
+                    {...passForm.register('confirmarContraseña', {
+                      deps: ['contraseña'],
+                    })}
                     className={`h-14 ${passForm.formState.submitCount > 0 && passForm.formState.errors.confirmarContraseña ? 'border-[#F87171] bg-[#FCE8E5]/30' : 'border-[#D1CFCA] bg-[#F9F9F7]'}`}
                     disabled={isResetting}
                     data-testid="confirm-password-input"
