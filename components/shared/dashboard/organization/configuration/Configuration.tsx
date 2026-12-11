@@ -345,7 +345,7 @@ const Configuration = () => {
 
   return (
     <div
-      className={`flex flex-col gap-10 w-full ${pathname.includes('cuestionario') ? 'p-8' : ''}`}
+      className={`flex flex-col gap-10 w-full min-w-0 ${pathname.includes('cuestionario') ? 'p-4 sm:p-8' : ''}`}
     >
       <div className="h-12 lg:h-20 w-auto flex items-start gap-2">
         <img src="/logos/tambo-logo-360.png" alt="logo" className="h-18.75" />

@@ -65,12 +65,11 @@ const Dashboard = () => {
             <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
             <div>
               <p className="text-sm font-semibold text-amber-900">
-                Todavía no hay resumen para este mes
+                No se pudo mostrar el resumen del mes
               </p>
               <p className="text-sm text-amber-800">
-                Si es una cuenta nueva, empezá registrando lotes, mermas o
-                costos y los indicadores aparecerán acá. Si ya cargaste datos,
-                intentá de nuevo en unos segundos.
+                Puede ser una cuenta nueva sin registros, o que el precio de
+                mercado no esté disponible en este momento.
               </p>
             </div>
           </div>
