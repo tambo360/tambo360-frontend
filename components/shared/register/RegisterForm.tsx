@@ -7,8 +7,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Label } from '@/components/ui/label'
 import { RegisterSchema } from '@/types/register'
 import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
 import { useState, useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { useErrorMessage } from '@/hooks/useErrorMessage'
 import { CardContent } from '@/components/ui/card'
 import { useResendEmail } from '@/hooks/auth/useResendEmail'
@@ -58,6 +59,7 @@ const RegisterForm = () => {
 
   const {
     register,
+    control,
     handleSubmit,
     setValue,
     formState: { errors, submitCount, isValid },
@@ -67,6 +69,7 @@ const RegisterForm = () => {
       nombre: '',
       contraseña: '',
       confirmarContraseña: '',
+      aceptaTerminos: false,
     },
     resolver: zodResolver(RegisterSchema),
     mode: 'onChange',
@@ -86,7 +89,7 @@ const RegisterForm = () => {
     }
   }, [apiError, showErrorMessage])
 
-  const onSubmit = handleSubmit(async (data) => {
+  const onSubmit = handleSubmit(async ({ aceptaTerminos: _, ...data }) => {
     try {
       await mutateAsync(data)
       handleAddEmail(data.correo)
@@ -308,6 +311,36 @@ const RegisterForm = () => {
                   {errors.confirmarContraseña.message}
                 </p>
               )}
+            </div>
+
+            {/* Términos y Condiciones */}
+            <div className="flex items-center gap-2 pt-1">
+              <Controller
+                name="aceptaTerminos"
+                control={control}
+                render={({ field }) => (
+                  <Checkbox
+                    id="aceptaTerminos"
+                    ref={field.ref}
+                    name={field.name}
+                    checked={field.value}
+                    onCheckedChange={(checked) =>
+                      field.onChange(checked === true)
+                    }
+                    onBlur={field.onBlur}
+                    disabled={isPending || isResendingEmail}
+                    aria-required
+                    className="border-[#D1CFCA] bg-[#F9F9F7] data-[state=checked]:border-[#0B1001] data-[state=checked]:bg-[#0B1001] data-[state=checked]:text-[#FFFBF1]"
+                    data-testid="terms-checkbox"
+                  />
+                )}
+              />
+              <Label
+                htmlFor="aceptaTerminos"
+                className="cursor-pointer text-sm font-normal text-[#0B1001]"
+              >
+                Acepto los Términos y Condiciones*
+              </Label>
             </div>
           </div>
 
