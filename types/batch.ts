@@ -1,7 +1,7 @@
 import { Alert } from '@/types/alerts'
 import { CostosDirecto } from '@/types/cost'
 import { Merma } from '@/types/decrease'
-import { TipoDestino, TipoSeguimiento, Unidad } from '@/types/enums'
+import { VentaLeche, TipoSeguimiento, Unidad } from '@/types/enums'
 import { Establecimiento } from '@/types/establishment'
 import { Rodeo } from '@/types/establishment/herd'
 import { Product } from '@/types/product'
@@ -27,7 +27,12 @@ const baseFields = {
   tempTanque: z.coerce.number().optional(),
 
   destino: z.enum(
-    [TipoDestino.TANQUE_FRIO, TipoDestino.VENTA, TipoDestino.FABRICA_QUESOS],
+    [
+      VentaLeche.INDUSTRIA,
+      VentaLeche.COOPERATIVA,
+      VentaLeche.ELABORACION_PROPIA,
+      VentaLeche.VENTA_DIRECTA_MERCADO_LOCAL,
+    ],
     'Debes seleccionar un destino'
   ),
 
@@ -118,31 +123,11 @@ const RodeoUnicoSchema = z.object({
 })
 
 // ✅ Schema principal con validación condicional
-export const BatchSchema = z
-  .discriminatedUnion('tipoSeguimiento', [
-    RodeoSchema,
-    RodeoUnicoSchema,
-    IndividualSchema,
-  ])
-  .superRefine((data, ctx) => {
-    // tempTanque es obligatoria SOLO si destino = TANQUE_FRIO
-    if (data.destino === TipoDestino.TANQUE_FRIO) {
-      if (data.tempTanque === undefined || data.tempTanque === null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message:
-            'La temperatura del tanque es obligatoria cuando el destino es Tanque Frío',
-          path: ['tempTanque'],
-        })
-      } else if (data.tempTanque <= 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'La temperatura del tanque debe ser mayor a 0',
-          path: ['tempTanque'],
-        })
-      }
-    }
-  })
+export const BatchSchema = z.discriminatedUnion('tipoSeguimiento', [
+  RodeoSchema,
+  RodeoUnicoSchema,
+  IndividualSchema,
+])
 
 export type BatchData = z.infer<typeof BatchSchema>
 export type BatchDto = BatchData & { id: string }
@@ -161,7 +146,7 @@ export interface Lote {
   estado: boolean
   establecimiento?: Establecimiento
   tempTanque?: number
-  destino: TipoDestino
+  destino: VentaLeche
   rodeo?: Rodeo
   mermas?: Merma[]
   costosDirectos?: CostosDirecto[]
