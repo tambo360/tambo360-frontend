@@ -12,11 +12,6 @@ const formatearValor = (v?: string | null) => {
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
-// El backend etiqueta el movimiento con `tipo`:
-//   INGRESO       -> alta
-//   EGRESO        -> baja
-//   TRANSFERENCIA -> transferencia
-// Cualquier otro valor se muestra como "Movimiento".
 const normalizarTipo = (raw?: string | null): Transferencia['tipo'] => {
   switch ((raw ?? '').toUpperCase()) {
     case 'TRANSFERENCIA':
@@ -108,8 +103,6 @@ export function useInventarioRodeos() {
   }, [totalVacasOrdenie, totalLitros])
 
   // ─── Historial de movimientos (transferencias, altas y bajas) ─────────
-  // El nombre `transferencias` se mantiene para no tocar las 3 vistas
-  // del catálogo que ya usan este hook.
   const transferencias: Transferencia[] = useMemo(() => {
     if (!Array.isArray(movimientos)) return []
 
@@ -118,6 +111,17 @@ export function useInventarioRodeos() {
     ;(catalogo?.rodeos ?? []).forEach((r: any) => {
       rodeosById[r.idRodeo] = r.label
     })
+
+    // Origen/destino: en tambos animal por animal llegan como texto (SECAS / ORDENE),
+    // en tambos por rodeo pueden llegar como id de rodeo
+    const resolverEstado = (v?: string | null): string => {
+      if (!v) return '—'
+      if (rodeosById[v]) return rodeosById[v]
+      const upper = v.toUpperCase()
+      if (upper === 'ORDENE') return 'Ordeñe'
+      if (upper === 'SECAS') return 'Secas'
+      return formatearValor(v)
+    }
 
     return (
       [...movimientos]
@@ -128,8 +132,6 @@ export function useInventarioRodeos() {
         .map((m: any) => {
           const tipo = normalizarTipo(m.tipo)
 
-          // `retorno` es la fecha futura en la que el tambero espera que
-          // vuelva el animal; el plazo son los días hasta esa fecha.
           let plazoRetornoDias: number | null = null
           if (m.retorno && m.fechaCreacion) {
             const diffMs =
@@ -141,20 +143,18 @@ export function useInventarioRodeos() {
             )
           }
 
+          const origen = resolverEstado(m.origen ?? m.rodeoOrigen)
+          const destino = resolverEstado(m.destino ?? m.rodeoDestino)
+
           return {
             id: m.idMovimiento,
             tipo,
-            origen: m.rodeoOrigen
-              ? (rodeosById[m.rodeoOrigen] ?? m.rodeoOrigen)
-              : '—',
-            destino: m.rodeoDestino
-              ? (rodeosById[m.rodeoDestino] ?? m.rodeoDestino)
-              : '—',
-            cantidad: m.cantidad || 0,
+            origen,
+            destino,
+            cantidad: m.cantidad || 1,
             plazoRetornoDias,
             causa: formatearValor(m.causa),
             motivo: formatearValor(m.motivo),
-            // "En curso" solo tiene sentido para transferencias
             estado: m.estado || (tipo === 'TRANSFERENCIA' ? 'EN CURSO' : '—'),
           }
         })

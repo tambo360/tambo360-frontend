@@ -1,5 +1,6 @@
 'use client'
 import React, { useMemo, useState } from 'react'
+import { X } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -24,7 +25,7 @@ import { submitTransferOffline } from '@/hooks/transfer/offlineTransferCache'
 import { useQueryClient } from '@tanstack/react-query'
 
 // ─────────────────────────────────────────────────────────────
-// Tipos del endpoint 10
+// Tipos
 // ─────────────────────────────────────────────────────────────
 interface FormOption {
   label: string
@@ -49,7 +50,9 @@ interface AnimalFormData {
   nombre: string
   codigo: string
   raza: FormOption
-  categoria?: FormOption
+  categoria?: FormOption | string
+  estado?: FormOption | string
+  situacion?: string
 }
 
 interface TransferFormData {
@@ -61,16 +64,7 @@ interface TransferFormData {
   animales?: AnimalFormData[]
 }
 
-/** Fuente mínima del dropdown (ambas formas de animal la cumplen). */
-export interface TransferAnimalOption {
-  idAnimal: string
-  codigo?: string | null
-  nombre?: string | null
-}
-
-/** Transferencia confirmada (offline u online) para el llamador. */
 export interface TransferSuccessResult {
-  /** Solo individual; en rodeo no hay un animal único. */
   animalId?: string
   origen: string
   destino: string
@@ -79,10 +73,7 @@ export interface TransferSuccessResult {
 interface TransferModalProps {
   open: boolean
   onClose: () => void
-  animales?: TransferAnimalOption[]
   preselectedIds?: string[]
-  // ✅ NUEVO: acepta la prop que pasa ChangeBatch (no se usa dentro del modal,
-  //    el wrapper determina el modo según formData.tipoSeguimiento del backend)
   tipoSeguimiento?: string
   onSuccess?: (result?: TransferSuccessResult) => void
 }
@@ -98,13 +89,151 @@ const formatLabel = (s: string) =>
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000
 
-/**
- * Convierte los días de retorno que escribe el usuario en la fecha ISO que
- * espera el backend. Si no hay días (vacío o 0) devuelve null: el backend
- * exige que el campo `retorno` viaje siempre, aunque sea null.
- */
 const calcularRetorno = (dias: number): string | null =>
   dias > 0 ? new Date(Date.now() + dias * MS_POR_DIA).toISOString() : null
+
+// Estado de salud del animal: usa `estado` (SANO / MASTITIS) y, si no viene, `situacion`
+const getEstadoDisplay = (a: AnimalFormData): string => {
+  const raw = a.estado ?? a.situacion
+  if (!raw) return ''
+  const text = typeof raw === 'string' ? raw : raw.label || raw.value
+  if (!text) return ''
+  const upper = String(text).toUpperCase()
+  if (upper === 'NORMAL' || upper === 'SANO' || upper === 'SANA') return 'Sana'
+  return formatLabel(upper)
+}
+
+// ─────────────────────────────────────────────────────────────
+// Estilos compartidos (diseño Figma)
+// ─────────────────────────────────────────────────────────────
+const labelCls = 'text-sm font-normal text-gray-900'
+const triggerCls =
+  'w-full h-10 rounded-lg border-0 bg-white shadow-none text-sm text-gray-900 data-[placeholder]:text-slate-400'
+const daysInputCls =
+  'h-7 rounded-md border-0 bg-[#E6ECF4] text-center text-xs px-1 pr-9 text-slate-500 placeholder:text-slate-400 disabled:opacity-100 disabled:cursor-default'
+const radioCls =
+  'shrink-0 h-4 w-4 accent-green-main disabled:cursor-not-allowed'
+
+// ─────────────────────────────────────────────────────────────
+// Componentes visuales reutilizables
+// ─────────────────────────────────────────────────────────────
+interface ModalShellProps {
+  open: boolean
+  title: string
+  onClose: () => void
+  children: React.ReactNode
+  footer: React.ReactNode
+}
+
+const ModalShell = ({
+  open,
+  title,
+  onClose,
+  children,
+  footer,
+}: ModalShellProps) => (
+  <Dialog open={open} onOpenChange={onClose}>
+    <DialogContent className="w-[95vw] sm:max-w-md p-0 gap-0 max-h-[92vh] flex flex-col bg-[#F1F1F1] rounded-3xl border-0 shadow-xl overflow-hidden [&>button]:hidden">
+      <DialogHeader className="flex flex-row items-center justify-between space-y-0 px-6 pt-6 pb-4 shrink-0">
+        <DialogTitle className="text-base font-bold text-gray-900">
+          {title}
+        </DialogTitle>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar"
+          className="h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 bg-white shadow-sm text-gray-600 hover:bg-gray-50"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </DialogHeader>
+
+      <div className="px-6 pb-4 space-y-3 flex-1 min-h-0 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+        <p className="text-sm font-bold text-gray-900">Nueva Transferencia</p>
+        {children}
+      </div>
+
+      <DialogFooter className="px-6 pb-6 pt-3 shrink-0 sm:justify-center">
+        {footer}
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+)
+
+interface SelectFieldProps {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: FormOption[]
+  placeholder?: string
+  disabled?: boolean
+}
+
+const SelectField = ({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder = 'Seleccionar',
+  disabled,
+}: SelectFieldProps) => (
+  <div className="space-y-1.5">
+    <Label className={labelCls}>{label}</Label>
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger className={triggerCls}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  </div>
+)
+
+const DaysInput = ({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string
+  onChange: (v: string) => void
+  disabled: boolean
+}) => (
+  <div className="relative">
+    <Input
+      inputMode="numeric"
+      placeholder="0"
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
+      disabled={disabled}
+      className={daysInputCls}
+    />
+    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none">
+      Días
+    </span>
+  </div>
+)
+
+const TransferButton = ({
+  isPending,
+  onClick,
+}: {
+  isPending: boolean
+  onClick: () => void
+}) => (
+  <Button
+    type="button"
+    disabled={isPending}
+    onClick={onClick}
+    className="h-10 px-14 text-sm font-semibold rounded-lg bg-[#D4A52D] hover:bg-[#BF9326] text-white shadow-sm"
+  >
+    {isPending ? 'Transfiriendo...' : 'Transferir'}
+  </Button>
+)
 
 // ─────────────────────────────────────────────────────────────
 // Wrapper
@@ -112,7 +241,6 @@ const calcularRetorno = (dias: number): string | null =>
 export const TransferModal = ({
   open,
   onClose,
-  animales,
   onSuccess,
 }: TransferModalProps) => {
   const { data, isLoading, isError, error } = useTransferFormData()
@@ -149,7 +277,6 @@ export const TransferModal = ({
         open={open}
         onClose={onClose}
         formData={formData}
-        animalesOverride={animales}
         onSuccess={onSuccess}
       />
     )
@@ -210,8 +337,14 @@ const RodeoTransferModal = ({
     [causasPorMotivo, motivo]
   )
 
-  // Al cambiar de origen se reinicia la selección de raza (manejador de
-  // evento, no efecto: evita el setState síncrono dentro de effects).
+  const rodeoOptions = (excludeId?: string): FormOption[] =>
+    rodeos
+      .filter((r) => r.idRodeo !== excludeId)
+      .map((r) => ({
+        value: r.idRodeo,
+        label: `${r.TipoRodeo.label} · ${r.cantVacas} cab.`,
+      }))
+
   const handleOrigenChange = (value: string) => {
     setOrigenId(value)
     setRazaId('')
@@ -259,14 +392,11 @@ const RodeoTransferModal = ({
       return setError(
         `Máximo ${razaSel.cantVacas} cabezas para ${razaSel.nombre.label}`
       )
-
     if (!motivo) return setError('Elegí un motivo')
     if (!causa) return setError('Elegí una causa')
 
     try {
-      // Días de retorno escritos para la raza elegida (vacío o 0 => null)
       const dias = Number(plazos[razaId] || 0)
-
       const rodeoPayload = {
         tipo: 'TRANSFERENCIA',
         motivo: motivo as any,
@@ -275,11 +405,10 @@ const RodeoTransferModal = ({
         origen: origenId,
         destino: destinoId,
         animal: { raza: razaId, cantVacas: cant },
-        // El backend exige que `retorno` viaje siempre (fecha ISO o null).
         retorno: calcularRetorno(dias),
         observacion: observacion || undefined,
       } as any
-      // offline
+
       if (typeof window !== 'undefined' && !navigator.onLine) {
         submitTransferOffline(queryClient, rodeoPayload)
         resetForm()
@@ -299,291 +428,156 @@ const RodeoTransferModal = ({
     }
   }
 
-  const totalAnimales = razaId ? (cantidades[razaId] ?? '0') : '0'
-
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent
-        className="
-          w-[95vw] sm:w-full sm:max-w-md
-          p-0 gap-0
-          max-h-[92vh]
-          flex flex-col
-          bg-white rounded-3xl shadow-xl
-          overflow-hidden
-          [&>button]:hidden
-        "
-      >
-        <DialogHeader className="space-y-1 px-5 pt-5 pb-3 shrink-0">
-          <span className="text-[11px] text-gray-400 font-medium">
-            Inventario de Rodeos
-          </span>
-          <DialogTitle className="text-lg font-bold text-gray-900">
-            Nueva Transferencia
-          </DialogTitle>
-        </DialogHeader>
+    <ModalShell
+      open={open}
+      title="Inventario de Rodeos"
+      onClose={handleClose}
+      footer={<TransferButton isPending={isPending} onClick={handleTransfer} />}
+    >
+      <SelectField
+        label="Estado Origen"
+        value={origenId}
+        onChange={handleOrigenChange}
+        options={rodeoOptions()}
+      />
+      <SelectField
+        label="Estado Destino"
+        value={destinoId}
+        onChange={setDestinoId}
+        options={rodeoOptions(origenId)}
+      />
 
-        <div className="px-5 pb-4 space-y-3 flex-1 min-h-0 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-          {/* Estado Origen */}
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">
-              Estado Origen
-            </Label>
-            <Select value={origenId} onValueChange={handleOrigenChange}>
-              <SelectTrigger className="w-full h-10 rounded-xl border-gray-200 bg-gray-50/50 text-sm text-gray-500">
-                <SelectValue placeholder="Seleccionar" />
-              </SelectTrigger>
-              <SelectContent>
-                {rodeos.map((r) => (
-                  <SelectItem key={r.idRodeo} value={r.idRodeo}>
-                    {r.TipoRodeo.label} · {r.cantVacas} cab.
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Estado Destino */}
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">
-              Estado Destino
-            </Label>
-            <Select value={destinoId} onValueChange={setDestinoId}>
-              <SelectTrigger className="w-full h-10 rounded-xl border-gray-200 bg-gray-50/50 text-sm text-gray-500">
-                <SelectValue placeholder="Seleccionar" />
-              </SelectTrigger>
-              <SelectContent>
-                {rodeos
-                  .filter((r) => r.idRodeo !== origenId)
-                  .map((r) => (
-                    <SelectItem key={r.idRodeo} value={r.idRodeo}>
-                      {r.TipoRodeo.label} · {r.cantVacas} cab.
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Tabla de razas */}
-          <div className="space-y-1.5">
-            <div className="rounded-xl border border-gray-200 overflow-hidden">
-              <div className="grid grid-cols-[1fr_70px_80px] bg-white text-[10px] font-semibold text-gray-500 px-3 py-2 border-b border-gray-100">
-                <span className="text-center">Seleccionar animal</span>
-                <span className="text-center">Cantidad</span>
-                <span className="text-center leading-tight">
-                  Plazos de Retorno (Días)
-                </span>
-              </div>
-
-              {razas.length === 0 && (
-                <p className="px-3 py-3 text-xs text-gray-400">
-                  {origenId
-                    ? 'Sin razas cargadas en este rodeo'
-                    : 'Elegí un origen para ver las razas'}
-                </p>
-              )}
-
-              {razas.map((r, i) => {
-                const selected = razaId === r.idRaza
-                const blocked = razaId !== '' && !selected
-                return (
-                  <div
-                    key={r.idRaza}
-                    className={`
-                      grid grid-cols-[1fr_70px_80px] items-center gap-2
-                      px-3 py-1.5 border-b border-gray-100 last:border-b-0
-                      transition-opacity
-                      ${selected ? 'bg-[#E8F5E9]' : ''}
-                      ${blocked ? 'opacity-40' : ''}
-                    `}
-                  >
-                    <label
-                      className={`flex items-center gap-2 min-w-0 ${
-                        blocked ? 'cursor-not-allowed' : 'cursor-pointer'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="raza"
-                        value={r.idRaza}
-                        checked={selected}
-                        onChange={() => setRazaId(r.idRaza)}
-                        disabled={blocked}
-                        className="shrink-0 accent-green-main disabled:cursor-not-allowed"
-                      />
-                      <span className="text-xs text-gray-800 truncate">
-                        {String(i + 1).padStart(3, '0')} - {r.nombre.label}
-                      </span>
-                    </label>
-
-                    <Input
-                      inputMode="numeric"
-                      placeholder="000"
-                      value={cantidades[r.idRaza] ?? ''}
-                      onChange={(e) => setCant(r.idRaza, e.target.value)}
-                      disabled={!selected}
-                      className="h-7 rounded-md text-center text-xs px-1 bg-white disabled:bg-gray-50 disabled:text-gray-400"
-                    />
-
-                    <div className="relative">
-                      <Input
-                        inputMode="numeric"
-                        placeholder="0"
-                        value={plazos[r.idRaza] ?? ''}
-                        onChange={(e) => setPlazo(r.idRaza, e.target.value)}
-                        disabled={!selected}
-                        className="h-7 rounded-md text-center text-xs px-1 pr-8 bg-white disabled:bg-gray-50 disabled:text-gray-400"
-                      />
-                      <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] text-gray-400 pointer-events-none">
-                        Días
-                      </span>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Cantidad de Animales */}
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">
-              Cantidad de Animales
-            </Label>
-            <div className="relative">
-              <Input
-                readOnly
-                inputMode="numeric"
-                placeholder="0"
-                value={totalAnimales}
-                className="w-full h-10 rounded-xl border-gray-200 bg-gray-50/50 pr-16 text-sm text-gray-600 cursor-default"
-              />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-gray-400 pointer-events-none">
-                Cabezas
-              </span>
-            </div>
-          </div>
-
-          {/* Motivo */}
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">
-              Motivo
-            </Label>
-            <Select
-              value={motivo}
-              onValueChange={(v) => {
-                setMotivo(v)
-                setCausa('')
-              }}
-            >
-              <SelectTrigger className="w-full h-10 rounded-xl border-gray-200 bg-gray-50/50 text-sm text-gray-500">
-                <SelectValue placeholder="Seleccionar" />
-              </SelectTrigger>
-              <SelectContent>
-                {motivos.map((m) => (
-                  <SelectItem key={m.value} value={m.value}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Causa */}
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">Causa</Label>
-            <Select value={causa} onValueChange={setCausa} disabled={!motivo}>
-              <SelectTrigger className="w-full h-10 rounded-xl border-gray-200 bg-gray-50/50 text-sm text-gray-500">
-                <SelectValue
-                  placeholder={motivo ? 'Seleccionar' : 'Elegí motivo primero'}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {causas.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {formatLabel(c)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Observación */}
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">
-              Observación
-            </Label>
-            <Textarea
-              placeholder=""
-              className="rounded-xl border-gray-200 bg-gray-50/50 resize-none h-20 text-sm"
-              value={observacion}
-              onChange={(e) => setObservacion(e.target.value)}
-            />
-          </div>
-
-          {error && (
-            <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">
-              {error}
-            </p>
-          )}
+      <div className="rounded-lg border border-slate-400 bg-[#EDEDED] p-3 max-h-[240px] overflow-y-auto">
+        <div className="grid grid-cols-[1fr_60px_84px] gap-2 text-xs text-gray-900 pb-2">
+          <span>Seleccionar animal</span>
+          <span className="text-center">Cantidad</span>
+          <span className="text-center leading-tight">Plazos de Retorno</span>
         </div>
 
-        <DialogFooter className="px-5 pb-5 pt-3 bg-white shrink-0">
-          <Button
-            type="button"
-            disabled={isPending}
-            className="
-              w-full h-11 text-sm font-bold rounded-2xl
-              bg-green-main hover:bg-[#236342]
-              text-white shadow-sm
-            "
-            onClick={handleTransfer}
-          >
-            {isPending ? 'Transfiriendo...' : 'Transferir'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        {razas.length === 0 && (
+          <p className="py-2 text-xs text-slate-500">
+            {origenId
+              ? 'Sin razas cargadas en este rodeo'
+              : 'Elegí un origen para ver las razas'}
+          </p>
+        )}
+
+        {razas.map((r, i) => {
+          const selected = razaId === r.idRaza
+          const blocked = razaId !== '' && !selected
+          return (
+            <div
+              key={r.idRaza}
+              className={`grid grid-cols-[1fr_60px_84px] items-center gap-2 py-1.5 transition-opacity ${blocked ? 'opacity-40' : ''}`}
+            >
+              <label
+                className={`flex items-center gap-2 min-w-0 ${blocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+              >
+                <input
+                  type="radio"
+                  name="raza"
+                  value={r.idRaza}
+                  checked={selected}
+                  onChange={() => setRazaId(r.idRaza)}
+                  disabled={blocked}
+                  className={radioCls}
+                />
+                <span className="text-xs text-gray-900 truncate">
+                  {String(i + 1).padStart(3, '0')} - {r.nombre.label}
+                </span>
+              </label>
+              <Input
+                inputMode="numeric"
+                placeholder="000"
+                value={cantidades[r.idRaza] ?? ''}
+                onChange={(e) => setCant(r.idRaza, e.target.value)}
+                disabled={!selected}
+                className="h-7 rounded-md border-0 bg-[#E6ECF4] text-center text-xs px-1 text-slate-500 placeholder:text-slate-400 disabled:opacity-100 disabled:cursor-default"
+              />
+              <DaysInput
+                value={plazos[r.idRaza] ?? ''}
+                onChange={(v) => setPlazo(r.idRaza, v)}
+                disabled={!selected}
+              />
+            </div>
+          )
+        })}
+      </div>
+
+      <SelectField
+        label="Motivo"
+        value={motivo}
+        onChange={(v) => {
+          setMotivo(v)
+          setCausa('')
+        }}
+        options={motivos}
+      />
+
+      <SelectField
+        label="Causa"
+        value={causa}
+        onChange={setCausa}
+        disabled={!motivo}
+        placeholder={motivo ? 'Seleccionar' : 'Elegí motivo primero'}
+        options={causas.map((c) => ({ value: c, label: formatLabel(c) }))}
+      />
+
+      <div className="space-y-1.5">
+        <Label className={labelCls}>Observación</Label>
+        <Textarea
+          className="rounded-lg border-0 bg-white shadow-none resize-none h-24 text-sm"
+          value={observacion}
+          onChange={(e) => setObservacion(e.target.value)}
+        />
+      </div>
+
+      {error && (
+        <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">
+          {error}
+        </p>
+      )}
+    </ModalShell>
   )
 }
 
 // ─────────────────────────────────────────────────────────────
-// INDIVIDUAL
+// INDIVIDUAL (Muestra los datos REALES del backend)
 // ─────────────────────────────────────────────────────────────
 interface IndividualTransferModalProps {
   open: boolean
   onClose: () => void
   formData: TransferFormData
-  /** Ids del llamador (opciones-seguimiento) para que el parche offline acierte. */
-  animalesOverride?: TransferAnimalOption[]
   onSuccess?: (result?: TransferSuccessResult) => void
 }
+
+const CATEGORIAS: FormOption[] = [
+  { value: 'ORDENE', label: 'Ordeñe' },
+  { value: 'SECAS', label: 'Secas' },
+]
 
 const IndividualTransferModal = ({
   open,
   onClose,
   formData,
-  animalesOverride,
   onSuccess,
 }: IndividualTransferModalProps) => {
-  const animales: TransferAnimalOption[] = useMemo(() => {
-    const byId = new Map<string, TransferAnimalOption>()
-    for (const a of formData.animales ?? []) {
-      if (a?.idAnimal && !byId.has(a.idAnimal)) byId.set(a.idAnimal, a)
-    }
-    for (const a of animalesOverride ?? []) {
-      if (a?.idAnimal) byId.set(a.idAnimal, a)
-    }
-    return [...byId.values()].sort((x, y) =>
+  const animales = useMemo(() => {
+    const list = formData.animales ?? []
+    return [...list].sort((x, y) =>
       `${x.codigo ?? ''}${x.nombre ?? ''}`.localeCompare(
         `${y.codigo ?? ''}${y.nombre ?? ''}`
       )
     )
-  }, [formData.animales, animalesOverride])
+  }, [formData.animales])
+
   const motivos = formData.motivos ?? []
 
   const [animalId, setAnimalId] = useState('')
   const [origen, setOrigen] = useState('')
   const [destino, setDestino] = useState('')
+  const [plazo, setPlazo] = useState('')
   const [motivo, setMotivo] = useState('')
   const [causa, setCausa] = useState('')
   const [observacion, setObservacion] = useState('')
@@ -601,15 +595,11 @@ const IndividualTransferModal = ({
     [causasPorMotivo, motivo]
   )
 
-  const CATEGORIAS: FormOption[] = [
-    { value: 'ORDENE', label: 'Ordeñe' },
-    { value: 'SECAS', label: 'Secas' },
-  ]
-
   const resetForm = () => {
     setAnimalId('')
     setOrigen('')
     setDestino('')
+    setPlazo('')
     setMotivo('')
     setCausa('')
     setObservacion('')
@@ -619,8 +609,18 @@ const IndividualTransferModal = ({
   const handleClose = () => {
     if (isPending) return
     resetForm()
-
     onClose()
+  }
+
+  const handleSelectAnimal = (a: AnimalFormData) => {
+    setAnimalId(a.idAnimal)
+    // Autocompletar el Origen basándonos en la categoría del backend
+    const catValue =
+      typeof a.categoria === 'string' ? a.categoria : a.categoria?.value
+    if (catValue) {
+      setOrigen(catValue)
+      setDestino(catValue === 'SECAS' ? 'ORDENE' : 'SECAS')
+    }
   }
 
   const handleTransfer = async () => {
@@ -634,6 +634,7 @@ const IndividualTransferModal = ({
     if (!causa) return setError('Elegí una causa')
 
     try {
+      const dias = Number(plazo || 0)
       const payload = {
         tipo: 'TRANSFERENCIA',
         motivo: motivo as any,
@@ -642,10 +643,10 @@ const IndividualTransferModal = ({
         origen,
         destino,
         animal: { id: animalId, categoria: origen },
-        retorno: null,
+        retorno: calcularRetorno(dias),
         observacion: observacion || undefined,
       }
-      // offline
+
       if (typeof window !== 'undefined' && !navigator.onLine) {
         submitTransferOffline(queryClient, payload as any)
         resetForm()
@@ -666,189 +667,105 @@ const IndividualTransferModal = ({
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent
-        className="
-          w-[95vw] sm:w-full sm:max-w-md
-          p-0 gap-0
-          max-h-[92vh]
-          flex flex-col
-          bg-white rounded-3xl shadow-xl
-          overflow-hidden
-          [&>button]:hidden
-        "
-      >
-        <DialogHeader className="space-y-1 px-5 pt-5 pb-3 shrink-0">
-          <span className="text-[11px] text-gray-400 font-medium">
-            Inventario por Animal
-          </span>
-          <DialogTitle className="text-lg font-bold text-gray-900">
-            Nueva Transferencia
-          </DialogTitle>
-        </DialogHeader>
+    <ModalShell
+      open={open}
+      title="Inventario por Animal"
+      onClose={handleClose}
+      footer={<TransferButton isPending={isPending} onClick={handleTransfer} />}
+    >
+      <SelectField
+        label="Estado Origen"
+        value={origen}
+        onChange={setOrigen}
+        options={CATEGORIAS}
+      />
+      <SelectField
+        label="Estado Destino"
+        value={destino}
+        onChange={setDestino}
+        options={CATEGORIAS.filter((c) => c.value !== origen)}
+      />
 
-        <div className="px-5 pb-4 space-y-3 flex-1 min-h-0 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">
-              Animal
-            </Label>
-            <Select value={animalId} onValueChange={setAnimalId}>
-              <SelectTrigger className="w-full data-[size=default]:h-10 rounded-xl border-gray-200 bg-gray-50/50 text-sm text-gray-500">
-                <SelectValue placeholder="Seleccionar" />
-              </SelectTrigger>
-              <SelectContent
-                position="popper"
-                side="bottom"
-                align="start"
-                sideOffset={4}
-                className="w-(--radix-select-trigger-width) rounded-xl"
-              >
-                {animales.map((a) => (
-                  <SelectItem key={a.idAnimal} value={a.idAnimal}>
-                    {a.codigo ? `${a.codigo} · ` : ''}
-                    {a.nombre || 'Sin nombre'}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">
-              Estado Origen
-            </Label>
-            <Select value={origen} onValueChange={setOrigen}>
-              <SelectTrigger className="w-full data-[size=default]:h-10 rounded-xl border-gray-200 bg-gray-50/50 text-sm text-gray-500">
-                <SelectValue placeholder="Seleccionar" />
-              </SelectTrigger>
-              <SelectContent
-                position="popper"
-                side="bottom"
-                align="start"
-                sideOffset={4}
-                className="w-(--radix-select-trigger-width) rounded-xl"
-              >
-                {CATEGORIAS.map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">
-              Estado Destino
-            </Label>
-            <Select value={destino} onValueChange={setDestino}>
-              <SelectTrigger className="w-full data-[size=default]:h-10 rounded-xl border-gray-200 bg-gray-50/50 text-sm text-gray-500">
-                <SelectValue placeholder="Seleccionar" />
-              </SelectTrigger>
-              <SelectContent
-                position="popper"
-                side="bottom"
-                align="start"
-                sideOffset={4}
-                className="w-(--radix-select-trigger-width) rounded-xl"
-              >
-                {CATEGORIAS.filter((c) => c.value !== origen).map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">
-              Motivo
-            </Label>
-            <Select
-              value={motivo}
-              onValueChange={(v) => {
-                setMotivo(v)
-                setCausa('')
-              }}
-            >
-              <SelectTrigger className="w-full data-[size=default]:h-10 rounded-xl border-gray-200 bg-gray-50/50 text-sm text-gray-500">
-                <SelectValue placeholder="Seleccionar" />
-              </SelectTrigger>
-              <SelectContent
-                position="popper"
-                side="bottom"
-                align="start"
-                sideOffset={4}
-                className="w-(--radix-select-trigger-width) rounded-xl"
-              >
-                {motivos.map((m) => (
-                  <SelectItem key={m.value} value={m.value}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">Causa</Label>
-            <Select value={causa} onValueChange={setCausa} disabled={!motivo}>
-              <SelectTrigger className="w-full data-[size=default]:h-10 rounded-xl border-gray-200 bg-gray-50/50 text-sm text-gray-500">
-                <SelectValue
-                  placeholder={motivo ? 'Seleccionar' : 'Elegí motivo primero'}
-                />
-              </SelectTrigger>
-              <SelectContent
-                position="popper"
-                side="bottom"
-                align="start"
-                sideOffset={4}
-                className="w-(--radix-select-trigger-width) rounded-xl"
-              >
-                {causas.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {formatLabel(c)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="font-bold text-[11px] text-gray-700">
-              Observación
-            </Label>
-            <Textarea
-              className="rounded-xl border-gray-200 bg-gray-50/50 resize-none h-20 text-sm"
-              value={observacion}
-              onChange={(e) => setObservacion(e.target.value)}
-            />
-          </div>
-
-          {error && (
-            <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">
-              {error}
-            </p>
-          )}
+      <div className="rounded-lg border border-slate-400 bg-[#EDEDED] p-3 max-h-[240px] overflow-y-auto">
+        <div className="grid grid-cols-[1fr_64px_84px] gap-2 text-xs text-gray-900 pb-2">
+          <span>Seleccionar animal</span>
+          <span />
+          <span className="text-center leading-tight">Plazos de Retorno</span>
         </div>
 
-        <DialogFooter className="px-5 pb-5 pt-3 bg-white shrink-0">
-          <Button
-            type="button"
-            disabled={isPending}
-            className="
-              w-full h-11 text-sm font-bold rounded-2xl
-              bg-green-main hover:bg-[#236342]
-              text-white shadow-sm
-            "
-            onClick={handleTransfer}
-          >
-            {isPending ? 'Transfiriendo...' : 'Transferir'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        {animales.length === 0 && (
+          <p className="py-2 text-xs text-slate-500">
+            No hay animales disponibles
+          </p>
+        )}
+
+        {animales.map((a) => {
+          const selected = animalId === a.idAnimal
+          return (
+            <div
+              key={a.idAnimal}
+              className="grid grid-cols-[1fr_64px_84px] items-center gap-2 py-1.5"
+            >
+              <label className="flex items-center gap-2 min-w-0 cursor-pointer">
+                <input
+                  type="radio"
+                  name="animal"
+                  value={a.idAnimal}
+                  checked={selected}
+                  onChange={() => handleSelectAnimal(a)}
+                  className={radioCls}
+                />
+                <span className="text-xs text-gray-900 truncate">
+                  {a.codigo} - {a.nombre || 'Sin nombre'}
+                </span>
+              </label>
+              <span className="text-[11px] text-slate-500 text-center truncate">
+                {getEstadoDisplay(a)}
+              </span>
+              <DaysInput
+                value={selected ? plazo : ''}
+                onChange={setPlazo}
+                disabled={!selected}
+              />
+            </div>
+          )
+        })}
+      </div>
+
+      <SelectField
+        label="Motivo"
+        value={motivo}
+        onChange={(v) => {
+          setMotivo(v)
+          setCausa('')
+        }}
+        options={motivos}
+      />
+
+      <SelectField
+        label="Causa"
+        value={causa}
+        onChange={setCausa}
+        disabled={!motivo}
+        placeholder={motivo ? 'Seleccionar' : 'Elegí motivo primero'}
+        options={causas.map((c) => ({ value: c, label: formatLabel(c) }))}
+      />
+
+      <div className="space-y-1.5">
+        <Label className={labelCls}>Observación</Label>
+        <Textarea
+          className="rounded-lg border-0 bg-white shadow-none resize-none h-24 text-sm"
+          value={observacion}
+          onChange={(e) => setObservacion(e.target.value)}
+        />
+      </div>
+
+      {error && (
+        <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">
+          {error}
+        </p>
+      )}
+    </ModalShell>
   )
 }
 
