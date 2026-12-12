@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AxiosError } from 'axios'
 import { BatchSchema, Lote } from '@/types/batch'
-import { TipoDestino, TipoSeguimiento, Unidad } from '@/types/enums'
+import { TipoSeguimiento, Unidad } from '@/types/enums'
 import { useCreateBatch } from '@/hooks/batch/useCreateBatch'
 import { useUpdateBatch } from '@/hooks/batch/useUpdateBatch'
 import { useIndividualLoteForm } from '@/hooks/batch/useIndividualLoteForm'
@@ -350,10 +350,7 @@ export function useChangeBatchForm({
         cantidad: Number(data.cantidad),
         unidad: data.unidad,
         fechaProduccion: data.fechaProduccion,
-        tempTanque:
-          data.destino === TipoDestino.TANQUE_FRIO && data.tempTanque
-            ? Number(data.tempTanque)
-            : undefined,
+        tempTanque: undefined,
         destino: data.destino,
         cantBajadas: Number(data.cantBajadas),
       }

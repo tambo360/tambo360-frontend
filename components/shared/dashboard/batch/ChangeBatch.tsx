@@ -30,7 +30,7 @@ import {
   Clock,
 } from 'lucide-react'
 import { Lote } from '@/types/batch'
-import { TipoDestino, TipoSeguimiento } from '@/types/enums'
+import { VentaLeche, TipoSeguimiento } from '@/types/enums'
 import { useChangeBatchForm } from '@/hooks/batch/useChangeBatchForm'
 import { ConnectionErrorModal } from '@/components/ConnectionErrorModal'
 import {
@@ -421,7 +421,7 @@ const ChangeBatch = ({
                     <Select
                       value={watch('destino') ?? ''}
                       onValueChange={(value) =>
-                        setValue('destino', value as TipoDestino, {
+                        setValue('destino', value as VentaLeche, {
                           shouldValidate: true,
                         })
                       }
@@ -431,7 +431,7 @@ const ChangeBatch = ({
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
-                          {Object.values(TipoDestino).map((destino) => (
+                          {Object.values(VentaLeche).map((destino) => (
                             <SelectItem key={destino} value={destino}>
                               {formatDestino(destino)}
                             </SelectItem>
@@ -446,27 +446,6 @@ const ChangeBatch = ({
                     )}
                   </div>
                 </div>
-
-                {watch('destino') === TipoDestino.TANQUE_FRIO && (
-                  <div className="space-y-2 w-full">
-                    <Label className="font-bold text-xs">
-                      Temperatura del tanque (°C)
-                    </Label>
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.1"
-                      placeholder="Ej: 4.5"
-                      className="rounded-xl border-gray-200 bg-gray-50/50"
-                      {...register('tempTanque')}
-                    />
-                    {errors.tempTanque && (
-                      <span className="text-xs text-red-600">
-                        {errors.tempTanque.message as string}
-                      </span>
-                    )}
-                  </div>
-                )}
               </>
             )}
 
@@ -618,7 +597,7 @@ const ChangeBatch = ({
                     <Select
                       value={watch('destino') ?? ''}
                       onValueChange={(value) =>
-                        setValue('destino', value as TipoDestino, {
+                        setValue('destino', value as VentaLeche, {
                           shouldValidate: true,
                         })
                       }
@@ -628,7 +607,7 @@ const ChangeBatch = ({
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
-                          {Object.values(TipoDestino).map((destino) => (
+                          {Object.values(VentaLeche).map((destino) => (
                             <SelectItem key={destino} value={destino}>
                               {formatDestino(destino)}
                             </SelectItem>
@@ -642,37 +621,6 @@ const ChangeBatch = ({
                       </span>
                     )}
                   </div>
-
-                  {watch('destino') === TipoDestino.TANQUE_FRIO && (
-                    <div className="space-y-2">
-                      <Label className="font-bold text-xs">
-                        Temperatura del tanque (°C)
-                      </Label>
-                      <Input
-                        type="number"
-                        inputMode="decimal"
-                        step="0.1"
-                        placeholder="Ej: 4.5"
-                        onKeyDown={(e) => {
-                          if (
-                            e.key === '.' ||
-                            e.key === ',' ||
-                            (e.currentTarget.value.length >= 3 &&
-                              !isNaN(Number(e.key)))
-                          )
-                            e.preventDefault()
-                          blockNegativeKeys(e)
-                        }}
-                        className="rounded-xl border-gray-200 bg-gray-50/50 no-spinner"
-                        {...register('tempTanque')}
-                      />
-                      {errors.tempTanque && (
-                        <span className="text-xs text-red-600">
-                          {errors.tempTanque.message as string}
-                        </span>
-                      )}
-                    </div>
-                  )}
                 </div>
               </>
             )}

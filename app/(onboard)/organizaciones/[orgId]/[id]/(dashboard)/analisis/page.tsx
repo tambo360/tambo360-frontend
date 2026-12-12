@@ -7,9 +7,11 @@ import { useCurrentUser } from '@/hooks/auth/useCurrentUser'
 import { StatCard } from '@/components/shared/StatCard'
 import { useEstablishment } from '@/hooks/establishment/useEstablishment'
 import { useParams } from 'next/navigation'
+import { Info, RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 const Dashboard = () => {
-  const { data, isPending, isError } = useCurrentMonth()
+  const { data, isPending, isError, refetch, isRefetching } = useCurrentMonth()
   const params = useParams()
   const estId = params?.id as string
   const { data: establishment } = useEstablishment({
@@ -26,14 +28,21 @@ const Dashboard = () => {
   const litrosLibres = actual?.litrosLibres ?? null
   const precioMercado = actual?.precioMercado ?? null
 
+  const sinDatos = !isPending && !actual
+  const sinDatosNote = sinDatos ? 'Sin registros este mes' : undefined
+
   const litrosLibresNote =
     !isPending && litrosLibres == null
-      ? 'No se pudo calcular los litros libres'
+      ? sinDatos
+        ? 'Se calcula al registrar producción'
+        : 'No se pudo calcular los litros libres'
       : undefined
 
   const precioMercadoNote =
     !isPending && precioMercado == null
-      ? 'No se pudo obtener el precio de mercado'
+      ? sinDatos
+        ? 'Disponible cuando haya datos del mes'
+        : 'No se pudo obtener el precio de mercado'
       : undefined
 
   return (
@@ -51,9 +60,32 @@ const Dashboard = () => {
       </div>
 
       {isError && (
-        <p className="text-sm text-red-600">
-          No se pudo cargar el resumen del mes.
-        </p>
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div>
+              <p className="text-sm font-semibold text-amber-900">
+                No se pudo mostrar el resumen del mes
+              </p>
+              <p className="text-sm text-amber-800">
+                Puede ser una cuenta nueva sin registros, o que el precio de
+                mercado no esté disponible en este momento.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isRefetching}
+            className="shrink-0 bg-white"
+          >
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${isRefetching ? 'animate-spin' : ''}`}
+            />
+            Reintentar
+          </Button>
+        </div>
       )}
 
       {/* Grid de 5 tarjetas, como en el diseño */}
@@ -72,6 +104,7 @@ const Dashboard = () => {
           }
           unit="L"
           description={comparacion}
+          note={sinDatosNote}
           isPending={isPending}
         />
 
@@ -80,6 +113,7 @@ const Dashboard = () => {
           title="Mermas totales"
           value={actual?.mermas}
           unit=""
+          note={sinDatosNote}
           trend={
             variaciones?.mermas != null
               ? {
@@ -97,6 +131,7 @@ const Dashboard = () => {
           title="Costos totales"
           value={actual?.costos}
           unit="$ "
+          note={sinDatosNote}
           trend={
             variaciones?.costos != null
               ? {
