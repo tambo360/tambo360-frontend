@@ -25,19 +25,74 @@ interface Props {
   motivoInicial?: string
 }
 
+interface Option {
+  value: string
+  label: string
+}
+
+const CATEGORIAS_FIJAS: Option[] = [
+  { value: 'ORDENE', label: 'Ordeñe' },
+  { value: 'SECAS', label: 'Secas' },
+]
+
 // Estilos visuales idénticos al Figma
 const LABEL = 'text-sm font-medium text-slate-900 mb-1.5 block'
-// h-10 con data-[size=default] para ganarle al h-12.5 por defecto del SelectTrigger,
-// y placeholder gris azulado (slate-400) igual que los Input
 const TRIGGER =
-  'h-10 data-[size=default]:h-10 w-full rounded-lg border-none bg-white text-sm text-slate-900 data-placeholder:text-slate-400 focus:ring-2 focus:ring-[#659711]'
+  'h-10 data-[size=default]:h-10 w-full rounded-lg border-none bg-white text-sm text-slate-900 data-placeholder:text-slate-400 focus:ring-2 focus:ring-[#659711] disabled:opacity-100 disabled:cursor-default'
 const INPUT =
   'h-10 w-full rounded-lg border-none bg-white text-sm text-slate-900 placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-[#659711]'
 const TEXTAREA =
   'w-full resize-none rounded-lg border-none bg-white px-3 py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-[#659711]'
-// Las 3 últimas clases ocultan la barra de scroll sin quitar el desplazamiento
 const CONTENT =
   'max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto bg-[#F0F0F0] p-6 sm:max-w-[480px] [&>button]:hidden rounded-xl [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
+
+// ─────────────────────────────────────────────────────────────
+// Select reutilizable: mismo tamaño en todos los campos
+// ─────────────────────────────────────────────────────────────
+interface SelectFieldProps {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options?: Option[]
+  className?: string
+  disabled?: boolean
+  emptyText?: string
+}
+
+const SelectField = ({
+  label,
+  value,
+  onChange,
+  options,
+  className,
+  disabled,
+  emptyText = 'Sin opciones disponibles',
+}: SelectFieldProps) => {
+  // Radix lanza error si un SelectItem tiene value vacío, así que se descartan
+  const validOptions = (options ?? []).filter((o) => o && o.value)
+
+  return (
+    <div className={className}>
+      <label className={LABEL}>{label}</label>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger className={TRIGGER}>
+          <SelectValue placeholder="Seleccionar" />
+        </SelectTrigger>
+        <SelectContent position="popper" className="z-[9999] max-h-60">
+          {validOptions.length === 0 ? (
+            <div className="px-3 py-2 text-xs text-slate-400">{emptyText}</div>
+          ) : (
+            validOptions.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))
+          )}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
 
 export function AltaAnimalModal({
   open,
@@ -75,48 +130,30 @@ export function AltaAnimalModal({
               </p>
             )}
 
-            {/* Motivo (Común para ambos) */}
-            <div className="sm:col-span-2">
-              <label className={LABEL}>Motivo</label>
-              <Select value={f.motivo} onValueChange={f.setMotivo}>
-                <SelectTrigger className={TRIGGER}>
-                  <SelectValue placeholder="Seleccionar" />
-                </SelectTrigger>
-                <SelectContent>
-                  {f.motivos.map((m) => (
-                    <SelectItem key={m.value} value={m.value}>
-                      {m.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <SelectField
+              className="sm:col-span-2"
+              label="Motivo"
+              value={f.motivo}
+              onChange={f.setMotivo}
+              options={f.motivos}
+            />
 
-            {/* Destino (Común para ambos, igual que en el diseño) */}
-            <div className="sm:col-span-2">
-              <label className={LABEL}>Destino</label>
-              <Select value={f.destino} onValueChange={f.setDestino}>
-                <SelectTrigger className={TRIGGER}>
-                  <SelectValue placeholder="Seleccionar" />
-                </SelectTrigger>
-                <SelectContent>
-                  {f.opcionesDestino.map((d) => (
-                    <SelectItem key={d.value} value={d.value}>
-                      {d.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <SelectField
+              className="sm:col-span-2"
+              label="Destino"
+              value={f.destino}
+              onChange={f.setDestino}
+              options={f.opcionesDestino}
+            />
 
-            {/* ───── MODO INDIVIDUAL ───── */}
+            {/* ───── MODO INDIVIDUAL (animal por animal) ───── */}
             {f.esIndividual && (
               <>
                 <div>
                   <label className={LABEL}>ID / RP</label>
                   <Input
                     className={INPUT}
-                    placeholder="Seleccionar"
+                    placeholder="Ingresar"
                     value={f.animal.codigo}
                     onChange={(e) => f.setCampoAnimal('codigo', e.target.value)}
                   />
@@ -126,156 +163,70 @@ export function AltaAnimalModal({
                   <label className={LABEL}>Nombre</label>
                   <Input
                     className={INPUT}
-                    placeholder="Seleccionar"
+                    placeholder="Ingresar"
                     value={f.animal.nombre}
                     onChange={(e) => f.setCampoAnimal('nombre', e.target.value)}
                   />
                 </div>
 
-                <div>
-                  <label className={LABEL}>Categoría</label>
-                  <Select
-                    value={f.animal.categoria}
-                    onValueChange={(v) => f.setCampoAnimal('categoria', v)}
-                  >
-                    <SelectTrigger className={TRIGGER}>
-                      <SelectValue placeholder="Seleccionar" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {f.categorias.map((c) => (
-                        <SelectItem key={c.value} value={c.value}>
-                          {c.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <SelectField
+                  label="Categoría"
+                  value={f.animal.categoria}
+                  onChange={(v) => f.setCampoAnimal('categoria', v)}
+                  options={f.categorias}
+                />
 
-                <div>
-                  <label className={LABEL}>Estado</label>
-                  <Select
-                    value={f.animal.estado}
-                    onValueChange={(v) => f.setCampoAnimal('estado', v)}
-                  >
-                    <SelectTrigger className={TRIGGER}>
-                      <SelectValue placeholder="Seleccionar" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {f.estadosSanitarios.map((c) => (
-                        <SelectItem key={c.value} value={c.value}>
-                          {c.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <SelectField
+                  label="Estado"
+                  value={f.animal.estado}
+                  onChange={(v) => f.setCampoAnimal('estado', v)}
+                  options={f.estadosIndividual}
+                />
 
-                <div>
-                  <label className={LABEL}>Raza</label>
-                  <Select
-                    value={f.animal.raza}
-                    onValueChange={(v) => f.setCampoAnimal('raza', v)}
-                  >
-                    <SelectTrigger className={TRIGGER}>
-                      <SelectValue placeholder="Seleccionar" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {f.razas.map((r) => (
-                        <SelectItem key={r.value} value={r.value}>
-                          {r.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <label className={LABEL}>Peso</label>
-                  <Input
-                    type="number"
-                    className={INPUT}
-                    placeholder="Seleccionar"
-                    value={f.animal.peso}
-                    onChange={(e) => f.setCampoAnimal('peso', e.target.value)}
-                  />
-                </div>
+                <SelectField
+                  className="sm:col-span-2"
+                  label="Raza"
+                  value={f.animal.raza}
+                  onChange={(v) => f.setCampoAnimal('raza', v)}
+                  options={f.razas}
+                />
               </>
             )}
 
             {/* ───── MODO RODEO / RODEO ÚNICO ───── */}
             {!f.esIndividual && (
               <>
-                <div>
-                  <label className={LABEL}>Categoría</label>
-                  <Select
-                    value={f.rodeoAnimal.categoria}
-                    onValueChange={(v) => f.setCampoRodeo('categoria', v)}
-                  >
-                    <SelectTrigger className={TRIGGER}>
-                      <SelectValue placeholder="Seleccionar" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {f.categorias.map((c) => (
-                        <SelectItem key={c.value} value={c.value}>
-                          {c.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {/* La categoría se deduce del rodeo destino */}
+                <SelectField
+                  label="Categoría"
+                  value={f.categoriaRodeo}
+                  onChange={() => {}}
+                  options={CATEGORIAS_FIJAS}
+                  disabled
+                />
 
-                <div>
-                  <label className={LABEL}>Estado</label>
-                  <Select
-                    value={f.rodeoAnimal.estado}
-                    onValueChange={(v) => f.setCampoRodeo('estado', v)}
-                  >
-                    <SelectTrigger className={TRIGGER}>
-                      <SelectValue placeholder="Seleccionar" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {f.estadosSanitarios.map((c) => (
-                        <SelectItem key={c.value} value={c.value}>
-                          {c.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <SelectField
+                  label="Estado"
+                  value={f.rodeoAnimal.estado}
+                  onChange={(v) => f.setCampoRodeo('estado', v)}
+                  options={f.estadosRodeo}
+                  emptyText={
+                    f.destino
+                      ? 'Sin opciones disponibles'
+                      : 'Elegí el destino primero'
+                  }
+                />
 
-                <div>
-                  <label className={LABEL}>Raza</label>
-                  <Select
-                    value={f.rodeoAnimal.raza}
-                    onValueChange={(v) => f.setCampoRodeo('raza', v)}
-                  >
-                    <SelectTrigger className={TRIGGER}>
-                      <SelectValue placeholder="Seleccionar" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {f.razas.map((r) => (
-                        <SelectItem key={r.value} value={r.value}>
-                          {r.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <label className={LABEL}>Peso</label>
-                  <Input
-                    type="number"
-                    className={INPUT}
-                    placeholder="Seleccionar"
-                    value={f.rodeoAnimal.peso}
-                    onChange={(e) => f.setCampoRodeo('peso', e.target.value)}
-                  />
-                </div>
+                <SelectField
+                  className="sm:col-span-2"
+                  label="Raza"
+                  value={f.rodeoAnimal.raza}
+                  onChange={(v) => f.setCampoRodeo('raza', v)}
+                  options={f.razas}
+                />
               </>
             )}
 
-            {/* Observación (Común para ambos) */}
             <div className="sm:col-span-2 mt-2">
               <label className={LABEL}>Observación</label>
               <textarea

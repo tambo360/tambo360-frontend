@@ -11,25 +11,22 @@ export interface Opcion {
 export interface RodeoDestino {
   idRodeo: string
   label: string
+  tipoRodeo: string // ALTA_PRODUCCION | BAJA_PRODUCCION | VACAS_SECAS | UNICO_ORDENIE | UNICO_SECA
 }
 
-// Campos del alta en modo RODEO / RODEO_UNICO (diseño de Figma)
+// Modo RODEO / RODEO_UNICO: la categoría se deduce del rodeo destino
 export interface AnimalRodeoForm {
-  categoria: string
   estado: string
   raza: string
-  peso: string
 }
 
-// Campos del alta en modo INDIVIDUAL (diseño de Figma)
-// "peso" solo es visual: el backend no lo guarda
+// Modo INDIVIDUAL
 export interface AnimalForm {
   codigo: string
   nombre: string
   categoria: string
   estado: string
   raza: string
-  peso: string
 }
 
 interface Params {
@@ -51,20 +48,48 @@ function mensajeError(e: any, fallback: string): string {
   return e?.response?.data?.message ?? e?.message ?? fallback
 }
 
-function aOpciones(lista: any): Opcion[] {
-  if (!Array.isArray(lista)) return []
-  return lista.map((x: any) => ({
-    label: x.label ?? x.nombre ?? x.value,
-    value: String(x.value ?? x.id),
-  }))
+// 'ORDENE' -> 'Ordeñe', 'EN_TRATAMIENTO' -> 'En tratamiento'
+function formatearTexto(s: string): string {
+  if (s.toUpperCase() === 'ORDENE') return 'Ordeñe'
+  const t = s.replace(/_/g, ' ').toLowerCase()
+  return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
-const ANIMAL_RODEO_VACIO: AnimalRodeoForm = {
-  categoria: '',
-  estado: '',
-  raza: '',
-  peso: '',
+// Acepta strings ("SECAS") u objetos con distintos nombres de campo
+function aOpciones(lista: any): Opcion[] {
+  if (!Array.isArray(lista)) return []
+  return lista
+    .map((x: any): Opcion | null => {
+      if (x === null || x === undefined) return null
+      if (typeof x === 'string') {
+        return { value: x, label: formatearTexto(x) }
+      }
+      const value = x.value ?? x.id ?? x.idRaza ?? x.codigo
+      if (value === undefined || value === null || value === '') return null
+      return {
+        value: String(value),
+        label: String(x.label ?? x.nombre ?? x.value ?? value),
+      }
+    })
+    .filter((o): o is Opcion => o !== null)
 }
+
+// Reglas del backend: tipoRodeo -> categoría
+const TIPOS_RODEO_SECA = ['VACAS_SECAS', 'UNICO_SECA']
+const categoriaDeTipoRodeo = (tipoRodeo: string): string => {
+  if (!tipoRodeo) return ''
+  return TIPOS_RODEO_SECA.includes(tipoRodeo) ? 'SECAS' : 'ORDENE'
+}
+
+const ESTADO_SANO: Opcion = { value: 'SANO', label: 'Sano' }
+
+// Ordeñe solo admite SANO; si el backend no manda SANO en la lista, se usa el respaldo
+const soloSano = (estados: Opcion[]): Opcion[] => {
+  const sano = estados.filter((e) => e.value === 'SANO')
+  return sano.length > 0 ? sano : [ESTADO_SANO]
+}
+
+const ANIMAL_RODEO_VACIO: AnimalRodeoForm = { estado: '', raza: '' }
 
 const ANIMAL_VACIO: AnimalForm = {
   codigo: '',
@@ -72,7 +97,6 @@ const ANIMAL_VACIO: AnimalForm = {
   categoria: '',
   estado: '',
   raza: '',
-  peso: '',
 }
 
 export function useAltaForm({
@@ -98,7 +122,7 @@ export function useAltaForm({
   // Valores del formulario (comunes)
   const [motivo, setMotivo] = useState('')
   const [observacion, setObservacion] = useState('')
-  const [destino, setDestino] = useState('')
+  const [destino, setDestinoState] = useState('')
 
   // Valores del formulario (modo rodeo / rodeo único)
   const [rodeoAnimal, setRodeoAnimal] = useState<AnimalRodeoForm>({
@@ -120,6 +144,9 @@ export function useAltaForm({
         const data: any = await getAltaFormData()
         if (!activo) return
 
+        // TEMPORAL: borrar cuando se confirme cómo llegan las listas
+        console.log('[alta form-data]', data)
+
         const listaMotivos = aOpciones(data?.motivos)
 
         setTipoSeguimiento(
@@ -127,17 +154,23 @@ export function useAltaForm({
         )
         setTipoMovimiento(data?.tipoMovimiento ?? 'INGRESO')
         setMotivos(listaMotivos)
-        setRazas(aOpciones(data?.razas))
+        setRazas(aOpciones(data?.razas ?? data?.Razas))
         setCategorias(aOpciones(data?.Categorias ?? data?.categorias))
         setEstadosSanitarios(
           aOpciones(
-            data?.EstadoSanitarios ?? data?.estadosSanitarios ?? data?.estados
+            data?.EstadoSanitarios ??
+              data?.estadosSanitarios ??
+              data?.estadoSanitarios ??
+              data?.estados
           )
         )
         setRodeos(
           (data?.rodeos ?? []).map((r: any) => ({
             idRodeo: String(r.idRodeo ?? r.id),
             label: leerLabel(r.TipoRodeo ?? r.tipoRodeo) || r.label || 'Rodeo',
+            tipoRodeo: String(
+              r.TipoRodeo?.value ?? r.tipoRodeo?.value ?? r.value ?? ''
+            ),
           }))
         )
 
@@ -148,7 +181,7 @@ export function useAltaForm({
             : ''
         )
         setObservacion('')
-        setDestino('')
+        setDestinoState('')
         setRodeoAnimal({ ...ANIMAL_RODEO_VACIO })
         setAnimal({ ...ANIMAL_VACIO })
       } catch (e) {
@@ -169,20 +202,46 @@ export function useAltaForm({
   const setCampoRodeo = (campo: keyof AnimalRodeoForm, valor: string) =>
     setRodeoAnimal((prev) => ({ ...prev, [campo]: valor }))
 
+  // Al cambiar el destino cambia la categoría, así que se limpia el estado
+  const setDestino = (valor: string) => {
+    setDestinoState(valor)
+    setRodeoAnimal((prev) => ({ ...prev, estado: '' }))
+  }
+
   // ─── Campos del animal (modo individual) ───────
   const setCampoAnimal = (campo: keyof AnimalForm, valor: string) =>
-    setAnimal((prev) => ({ ...prev, [campo]: valor }))
+    setAnimal((prev) => ({
+      ...prev,
+      [campo]: valor,
+      // Al cambiar la categoría, el estado puede dejar de ser válido
+      ...(campo === 'categoria' ? { estado: '' } : {}),
+    }))
 
   // ─── Derivados ─────────────────────────────────
   const esIndividual = tipoSeguimiento === 'INDIVIDUAL'
   const sinOpciones = !loadingForm && !formError && motivos.length === 0
 
-  // Opciones del selector "Destino":
-  // - rodeo / rodeo único: los rodeos del establecimiento (uuid)
-  // - individual: las categorías (en individual destino es lo mismo que categoría)
+  // Destino: rodeos (uuid) en modo rodeo; categorías en individual
   const opcionesDestino: Opcion[] = esIndividual
     ? categorias
     : rodeos.map((r) => ({ label: r.label, value: r.idRodeo }))
+
+  // Modo rodeo: categoría y estados válidos según el rodeo destino
+  const rodeoDestino = rodeos.find((r) => r.idRodeo === destino)
+  const categoriaRodeo = rodeoDestino
+    ? categoriaDeTipoRodeo(rodeoDestino.tipoRodeo)
+    : ''
+  const estadosRodeo: Opcion[] = !rodeoDestino
+    ? estadosSanitarios
+    : categoriaRodeo === 'ORDENE'
+      ? soloSano(estadosSanitarios)
+      : estadosSanitarios.filter((e) => e.value !== 'SANO')
+
+  // Modo individual: un animal ORDENE solo puede estar SANO
+  const estadosIndividual: Opcion[] =
+    animal.categoria === 'ORDENE'
+      ? soloSano(estadosSanitarios)
+      : estadosSanitarios
 
   // ─── Enviar ────────────────────────────────────
   const submit = useCallback(async () => {
@@ -205,8 +264,7 @@ export function useAltaForm({
         return
       }
 
-      // NOTA BACKEND (Facu): en individual "peso" no existe en la DB y "destino"
-      // es lo mismo que "categoria". Ambos están en el diseño pero NO se envían.
+      // En individual "destino" es lo mismo que "categoria" y no se envía.
       payload = {
         tipoSeguimiento,
         tipo: tipoMovimiento,
@@ -223,8 +281,12 @@ export function useAltaForm({
         ],
       }
     } else {
-      if (!destino) {
+      if (!destino || !rodeoDestino) {
         setError('Seleccioná el destino.')
+        return
+      }
+      if (!rodeoAnimal.estado) {
+        setError('Seleccioná el estado.')
         return
       }
       if (!rodeoAnimal.raza) {
@@ -232,14 +294,16 @@ export function useAltaForm({
         return
       }
 
-      // NOTA BACKEND (Facu): en rodeo y rodeo único el back solo recibe
-      // motivo, destino (uuid del rodeo), razas [{ raza, cantVacas }] y observacion.
-      // Peso, estado y categoría no se envían porque el back no los toma.
+      // El backend exige estado y tipoRodeo, y que coincidan entre sí
+      // (ALTA/BAJA_PRODUCCION y UNICO_ORDENIE -> SANO; VACAS_SECAS y UNICO_SECA -> no SANO)
       payload = {
         tipoSeguimiento,
         tipo: tipoMovimiento,
         motivo,
+        estado: rodeoAnimal.estado,
+        tipoRodeo: rodeoDestino.tipoRodeo,
         destino,
+        // TODO: cantVacas fijo en 1 porque el diseño no tiene campo de cantidad
         razas: [{ raza: rodeoAnimal.raza, cantVacas: 1 }],
         observacion: observacion.trim() || undefined,
       }
@@ -261,6 +325,7 @@ export function useAltaForm({
     esIndividual,
     animal,
     destino,
+    rodeoDestino,
     rodeoAnimal,
     tipoSeguimiento,
     tipoMovimiento,
@@ -281,7 +346,9 @@ export function useAltaForm({
     opcionesDestino,
     razas,
     categorias,
-    estadosSanitarios,
+    estadosIndividual,
+    estadosRodeo,
+    categoriaRodeo,
 
     // comunes
     motivo,
