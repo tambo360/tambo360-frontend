@@ -14,6 +14,7 @@ import { useErrorMessage } from '@/hooks/useErrorMessage'
 import { CardContent } from '@/components/ui/card'
 import { useResendEmail } from '@/hooks/auth/useResendEmail'
 import Link from 'next/link'
+import TermsDialog from '@/components/shared/register/TermsDialog'
 import { allowOnlyLettersKeyDown, sanitizeLettersOnly } from '@/lib/utils'
 
 const RegisterForm = () => {
@@ -330,17 +331,21 @@ const RegisterForm = () => {
                     onBlur={field.onBlur}
                     disabled={isPending || isResendingEmail}
                     aria-required
+                    aria-label="Acepto los Términos y Condiciones"
                     className="border-[#D1CFCA] bg-[#F9F9F7] data-[state=checked]:border-[#0B1001] data-[state=checked]:bg-[#0B1001] data-[state=checked]:text-[#FFFBF1]"
                     data-testid="terms-checkbox"
                   />
                 )}
               />
-              <Label
-                htmlFor="aceptaTerminos"
-                className="cursor-pointer text-sm font-normal text-[#0B1001]"
-              >
-                Acepto los Términos y Condiciones*
-              </Label>
+              <TermsDialog>
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-xs text-left text-sm leading-none text-[#0B1001] underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  data-testid="terms-trigger"
+                >
+                  Acepto los Términos y Condiciones*
+                </button>
+              </TermsDialog>
             </div>
           </div>
 
