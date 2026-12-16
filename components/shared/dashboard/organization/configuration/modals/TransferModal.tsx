@@ -23,6 +23,12 @@ import { useTransferFormData } from '@/hooks/transfer/useTransferFormData'
 import { useTransferRodeo } from '@/hooks/transfer/useTransferRodeo'
 import { submitTransferOffline } from '@/hooks/transfer/offlineTransferCache'
 import { useQueryClient } from '@tanstack/react-query'
+import {
+  getCategoriaByRodeo,
+  useTransferReasons,
+  type CategoriaDestino,
+  type TransferReasonsData,
+} from '@/hooks/transfer/useTransferReasons'
 
 // ─────────────────────────────────────────────────────────────
 // Tipos
@@ -60,6 +66,7 @@ interface TransferFormData {
   tipoSeguimiento: 'RODEO' | 'RODEO_UNICO' | 'INDIVIDUAL'
   motivos: FormOption[]
   causas: Record<string, string[]>
+  motivosPorDestino?: TransferReasonsData['motivosPorDestino']
   rodeos?: RodeoFormData[]
   animales?: AnimalFormData[]
 }
@@ -75,6 +82,7 @@ interface TransferModalProps {
   onClose: () => void
   preselectedIds?: string[]
   tipoSeguimiento?: string
+  animales?: unknown
   onSuccess?: (result?: TransferSuccessResult) => void
 }
 
@@ -309,7 +317,6 @@ const RodeoTransferModal = ({
   onSuccess,
 }: RodeoTransferModalProps) => {
   const rodeos = formData.rodeos ?? []
-  const motivos = formData.motivos ?? []
   const tipoSeguimiento = formData.tipoSeguimiento
 
   const [origenId, setOrigenId] = useState('')
@@ -317,8 +324,6 @@ const RodeoTransferModal = ({
   const [razaId, setRazaId] = useState('')
   const [cantidades, setCantidades] = useState<Record<string, string>>({})
   const [plazos, setPlazos] = useState<Record<string, string>>({})
-  const [motivo, setMotivo] = useState('')
-  const [causa, setCausa] = useState('')
   const [observacion, setObservacion] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -328,14 +333,10 @@ const RodeoTransferModal = ({
   const rodeoOrigen = rodeos.find((r) => r.idRodeo === origenId)
   const razas = rodeoOrigen?.razas ?? []
 
-  const causasPorMotivo = useMemo(
-    () => formData.causas ?? {},
-    [formData.causas]
-  )
-  const causas = useMemo(
-    () => causasPorMotivo[motivo] ?? [],
-    [causasPorMotivo, motivo]
-  )
+  const rodeoDestino = rodeos.find((r) => r.idRodeo === destinoId)
+  const categoriaDestino = getCategoriaByRodeo(rodeoDestino?.TipoRodeo.value)
+  const { motivos, causas, motivo, causa, setMotivo, setCausa, resetReasons } =
+    useTransferReasons(formData, categoriaDestino)
 
   const rodeoOptions = (excludeId?: string): FormOption[] =>
     rodeos
@@ -358,8 +359,7 @@ const RodeoTransferModal = ({
     setRazaId('')
     setCantidades({})
     setPlazos({})
-    setMotivo('')
-    setCausa('')
+    resetReasons()
     setObservacion('')
     setError(null)
   }
@@ -392,8 +392,8 @@ const RodeoTransferModal = ({
       return setError(
         `Máximo ${razaSel.cantVacas} cabezas para ${razaSel.nombre.label}`
       )
-    if (!motivo) return setError('Elegí un motivo')
-    if (!causa) return setError('Elegí una causa')
+    if (!motivo) return setError('Elegí una causa')
+    if (!causa) return setError('Elegí un motivo')
 
     try {
       const dias = Number(plazos[razaId] || 0)
@@ -506,22 +506,21 @@ const RodeoTransferModal = ({
       </div>
 
       <SelectField
-        label="Motivo"
+        label="Causa"
         value={motivo}
-        onChange={(v) => {
-          setMotivo(v)
-          setCausa('')
-        }}
+        onChange={setMotivo}
+        disabled={motivos.length === 0}
+        placeholder={motivos.length ? 'Seleccionar' : 'Elegí destino primero'}
         options={motivos}
       />
 
       <SelectField
-        label="Causa"
+        label="Motivo"
         value={causa}
         onChange={setCausa}
         disabled={!motivo}
-        placeholder={motivo ? 'Seleccionar' : 'Elegí motivo primero'}
-        options={causas.map((c) => ({ value: c, label: formatLabel(c) }))}
+        placeholder={motivo ? 'Seleccionar' : 'Elegí causa primero'}
+        options={causas}
       />
 
       <div className="space-y-1.5">
@@ -572,36 +571,24 @@ const IndividualTransferModal = ({
     )
   }, [formData.animales])
 
-  const motivos = formData.motivos ?? []
-
   const [animalId, setAnimalId] = useState('')
   const [origen, setOrigen] = useState('')
   const [destino, setDestino] = useState('')
   const [plazo, setPlazo] = useState('')
-  const [motivo, setMotivo] = useState('')
-  const [causa, setCausa] = useState('')
   const [observacion, setObservacion] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const { mutateAsync, isPending } = useTransferRodeo()
   const queryClient = useQueryClient()
-
-  const causasPorMotivo = useMemo(
-    () => formData.causas ?? {},
-    [formData.causas]
-  )
-  const causas = useMemo(
-    () => causasPorMotivo[motivo] ?? [],
-    [causasPorMotivo, motivo]
-  )
+  const { motivos, causas, motivo, causa, setMotivo, setCausa, resetReasons } =
+    useTransferReasons(formData, destino as CategoriaDestino | '')
 
   const resetForm = () => {
     setAnimalId('')
     setOrigen('')
     setDestino('')
     setPlazo('')
-    setMotivo('')
-    setCausa('')
+    resetReasons()
     setObservacion('')
     setError(null)
   }
@@ -630,8 +617,8 @@ const IndividualTransferModal = ({
     if (!destino) return setError('Elegí la categoría de destino')
     if (origen === destino)
       return setError('Origen y destino deben ser distintos')
-    if (!motivo) return setError('Elegí un motivo')
-    if (!causa) return setError('Elegí una causa')
+    if (!motivo) return setError('Elegí una causa')
+    if (!causa) return setError('Elegí un motivo')
 
     try {
       const dias = Number(plazo || 0)
@@ -733,22 +720,21 @@ const IndividualTransferModal = ({
       </div>
 
       <SelectField
-        label="Motivo"
+        label="Causa"
         value={motivo}
-        onChange={(v) => {
-          setMotivo(v)
-          setCausa('')
-        }}
+        onChange={setMotivo}
+        disabled={motivos.length === 0}
+        placeholder={motivos.length ? 'Seleccionar' : 'Elegí destino primero'}
         options={motivos}
       />
 
       <SelectField
-        label="Causa"
+        label="Motivo"
         value={causa}
         onChange={setCausa}
         disabled={!motivo}
-        placeholder={motivo ? 'Seleccionar' : 'Elegí motivo primero'}
-        options={causas.map((c) => ({ value: c, label: formatLabel(c) }))}
+        placeholder={motivo ? 'Seleccionar' : 'Elegí causa primero'}
+        options={causas}
       />
 
       <div className="space-y-1.5">
