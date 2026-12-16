@@ -20,99 +20,56 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { ConnectionErrorModal } from '@/components/ConnectionErrorModal'
-import { useConnectionError } from '@/hooks/connection/useConnectionError'
-import { useCreateGeneralCost } from '@/hooks/generalCost/useCreateGeneralCost'
 import { useCostCategories } from '@/hooks/generalCost/useCostCategories'
-import { useErrorMessage } from '@/hooks/useErrorMessage'
+import { useGeneralCostForm } from '@/hooks/generalCost/useGeneralCostForm'
 import {
   COST_DESCRIPTION_MAX,
+  CostToEdit,
   getCostDateRange,
-  newGeneralCostSchema,
-  CreateNewCostRequest,
 } from '@/types/generalCost'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
 
 interface RegisterNewCostProps {
   open: boolean
+  costToEdit?: CostToEdit | null
   onClose: () => void
   onOpen?: () => void
 }
 
-const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
+const RegisterNewCost = ({
+  open,
+  costToEdit,
+  onClose,
+  onOpen,
+}: RegisterNewCostProps) => {
   // Rango de fechas calculado con la fecha local de hoy
   const { min: minDate, max: maxDate } = getCostDateRange()
-
-  const { mutateAsync, isPending } = useCreateGeneralCost()
   const { categories } = useCostCategories()
-  const { showErrorMessage } = useErrorMessage()
-  const {
-    showConnectionError,
-    handleSubmitWithConnectionCheck,
-    retry,
-    dismiss,
-  } = useConnectionError({
-    onServerError: showErrorMessage,
-    closeParentDialog: onClose,
-    openParentDialog: onOpen,
-  })
-
   const {
     register,
     control,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(newGeneralCostSchema),
-    defaultValues: {
-      tipoCosto: undefined,
-      descripcion: '',
-      monto: '',
-      fecha: maxDate,
-    },
-  })
-
-  const busy = isSubmitting || isPending
-
-  const closeDialog = () => {
-    onClose()
-    setTimeout(() => {
-      reset({
-        tipoCosto: undefined,
-        descripcion: '',
-        monto: '',
-        fecha: getCostDateRange().max,
-      })
-    }, 200)
-  }
-
-  const onFormSubmit = handleSubmit(
-    handleSubmitWithConnectionCheck(async (data) => {
-      const payload: CreateNewCostRequest = {
-        tipoCosto: data.tipoCosto,
-        descripcion: data.descripcion?.trim() || undefined,
-        monto: data.monto,
-        fecha: new Date(data.fecha).toISOString(),
-      }
-      await mutateAsync({ values: payload })
-      closeDialog()
-    })
-  )
+    errors,
+    onSubmit,
+    isEditing,
+    busy,
+    showConnectionError,
+    retry,
+    cancelRetry,
+  } = useGeneralCostForm({ open, costToEdit, onClose, onOpen })
 
   return (
     <>
-      <Dialog open={open} onOpenChange={closeDialog}>
+      <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
         {/* [&>button]:hidden oculta la X automática del diálogo; usamos la del diseño */}
         <DialogContent className="w-full max-w-125 bg-white rounded-xl p-0 overflow-hidden gap-0 border-gray-200 [&>button]:hidden">
           <DialogHeader className="px-6 pt-5 pb-1 text-left">
             <div className="flex items-start justify-between gap-4">
               <DialogTitle className="text-2xl font-extrabold text-gray-900">
-                Nuevo costo
+                {isEditing ? 'Editar costo' : 'Nuevo costo'}
               </DialogTitle>
               <button
                 type="button"
-                onClick={closeDialog}
+                onClick={onClose}
                 disabled={busy}
                 aria-label="Cerrar"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50"
@@ -124,7 +81,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
 
           {/* noValidate: evita el globo nativo del navegador y deja que zod muestre los errores debajo de cada campo */}
           <form
-            onSubmit={onFormSubmit}
+            onSubmit={onSubmit}
             noValidate
             className="px-6 pb-5 pt-2 space-y-3"
           >
@@ -136,7 +93,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
                 <Input
                   id="fecha"
                   type="date"
-                  min={minDate}
+                  min={isEditing ? undefined : minDate}
                   max={maxDate}
                   className="h-10 rounded-lg border-0 bg-slate-100 shadow-none"
                   {...register('fecha')}
@@ -232,7 +189,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
                 placeholder="Ej:Compra balanceado alta proteína (20 tn)"
                 rows={3}
                 maxLength={COST_DESCRIPTION_MAX}
-                className="rounded-lg border-slate-200 bg-white shadow-sm resize-none"
+                className="min-w-0 field-sizing-fixed resize-none break-all rounded-lg border-slate-200 bg-white shadow-sm"
                 {...register('descripcion')}
                 disabled={busy}
               />
@@ -246,7 +203,8 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
             <div className="flex items-center gap-2 px-1 text-xs text-gray-600">
               <Info className="h-3.5 w-3.5 shrink-0 text-gray-900" />
               <span>
-                Verifica que los datos sean correctos antes de crear el costo.
+                Verifica que los datos sean correctos antes de{' '}
+                {isEditing ? 'guardar los cambios' : 'crear el costo'}.
               </span>
             </div>
 
@@ -255,7 +213,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
                 type="button"
                 variant="outline"
                 className="flex-1 h-10 rounded-lg border-black bg-white text-black font-bold hover:bg-gray-50"
-                onClick={closeDialog}
+                onClick={onClose}
                 disabled={busy}
               >
                 Cancelar
@@ -274,7 +232,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
       <ConnectionErrorModal
         open={showConnectionError}
         onRetry={retry}
-        onCancel={() => dismiss(() => reset())}
+        onCancel={cancelRetry}
       />
     </>
   )
