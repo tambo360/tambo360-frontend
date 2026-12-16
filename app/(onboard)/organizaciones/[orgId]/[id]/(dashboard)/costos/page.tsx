@@ -32,9 +32,12 @@ import {
   VALUE_OPTIONS,
   useCostsTable,
 } from '@/hooks/generalCost/useCostsTable'
-import { GENERAL_COST_TYPE_LABELS, GeneralCost } from '@/types/generalCost'
+import {
+  CostToEdit,
+  GENERAL_COST_TYPE_LABELS,
+  GeneralCost,
+} from '@/types/generalCost'
 import { GeneralCostType } from '@/types/enums'
-import { formatShortDate } from '@/utils/formatDate'
 import {
   Select,
   SelectContent,
@@ -71,6 +74,15 @@ export interface GeneralCostRow {
   soloLectura?: boolean
 }
 
+// dd/mm/aaaa como en el diseño. UTC para que no se corra un día
+const formatTableDate = (value: string) =>
+  new Date(value).toLocaleDateString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
 const formatMoney = (value: number) => value.toLocaleString('es-AR')
 const formatDecimal = (value: number) =>
   value.toLocaleString('es-AR', {
@@ -83,6 +95,7 @@ const FILTER_TRIGGER =
 
 const GeneralCosts = () => {
   const [openRegister, setOpenRegister] = useState(false)
+  const [costToEdit, setCostToEdit] = useState<CostToEdit | null>(null)
   const { period, label, isCurrentMonth, goPrev, goNext } = useMonthPeriod()
   const { data: costsData, isPending: isCostsPending } = useGeneralCosts(period)
   const { data: summary } = useGeneralCostsSummary(period)
@@ -94,7 +107,7 @@ const GeneralCosts = () => {
       extractCosts(costsData).map((c) => ({
         id: c.idCostoGeneral,
         rawDate: c.fecha,
-        date: formatShortDate(c.fecha),
+        date: formatTableDate(c.fecha),
         costType: c.tipoCosto,
         description: c.descripcion ?? '-',
         amount: Number(c.monto),
@@ -106,7 +119,22 @@ const GeneralCosts = () => {
 
   const table = useCostsTable(rows)
 
-  const onNewCostClick = () => setOpenRegister(true)
+  const onNewCostClick = () => {
+    setCostToEdit(null)
+    setOpenRegister(true)
+  }
+
+  const onEditClick = (row: GeneralCostRow) => {
+    setCostToEdit({
+      id: row.id,
+      tipoCosto: row.costType,
+      // En la tabla "-" significa sin observación
+      descripcion: row.description === '-' ? '' : row.description,
+      monto: row.amount,
+      fecha: row.rawDate,
+    })
+    setOpenRegister(true)
+  }
 
   const handlePrevMonth = () => {
     table.resetPage()
@@ -304,7 +332,7 @@ const GeneralCosts = () => {
                       Fecha
                     </TableHead>
                     <TableHead className="text-left font-bold text-gray-900 text-[10px] sm:text-xs whitespace-normal">
-                      Tipo
+                      Tipo de gasto
                     </TableHead>
                     <TableHead className="text-left font-bold text-gray-900 text-[10px] sm:text-xs whitespace-normal">
                       Descripción
@@ -327,7 +355,9 @@ const GeneralCosts = () => {
                         {g.date}
                       </TableCell>
                       <TableCell className="text-[10px] sm:text-xs font-bold text-[#14532D] break-words whitespace-normal">
-                        {capitalize(g.costType)}
+                        {GENERAL_COST_TYPE_LABELS[
+                          g.costType as GeneralCostType
+                        ] ?? capitalize(g.costType)}
                       </TableCell>
                       <TableCell className="text-[10px] sm:text-xs text-gray-800 break-words whitespace-normal">
                         {g.description}
@@ -344,11 +374,7 @@ const GeneralCosts = () => {
                               variant="ghost"
                               size="icon"
                               className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400 hover:text-[#659711] hover:bg-[#659711]/10 transition-colors duration-200"
-                              onClick={() =>
-                                alert(
-                                  'Aquí abriremos el modal de editar pronto'
-                                )
-                              }
+                              onClick={() => onEditClick(g)}
                               title="Editar"
                             >
                               <Pencil className="w-3 h-3 sm:w-4 sm:h-4" />
@@ -411,6 +437,7 @@ const GeneralCosts = () => {
 
       <RegisterNewCost
         open={openRegister}
+        costToEdit={costToEdit}
         onClose={() => setOpenRegister(false)}
       />
     </div>
