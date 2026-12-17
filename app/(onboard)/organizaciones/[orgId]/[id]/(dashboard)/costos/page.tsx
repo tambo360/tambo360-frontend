@@ -98,7 +98,13 @@ const GeneralCosts = () => {
   const [costToEdit, setCostToEdit] = useState<CostToEdit | null>(null)
   const { period, label, isCurrentMonth, goPrev, goNext } = useMonthPeriod()
   const { data: costsData, isPending: isCostsPending } = useGeneralCosts(period)
-  const { data: summary } = useGeneralCostsSummary(period)
+
+  // Summary: manejamos loading / error para no mostrar $0 silencioso
+  const {
+    data: summary,
+    isPending: isSummaryPending,
+    isError: isSummaryError,
+  } = useGeneralCostsSummary(period)
 
   const { mutate: deleteCost, isPending: isDeleting } = useDeleteGeneralCost()
 
@@ -153,9 +159,20 @@ const GeneralCosts = () => {
   }
 
   const loading = isCostsPending || isDeleting
+
+  // Valores del resumen.
+  // - "Otros costos" usa `gastoOtros` si backend lo envía; si no, cae a
+  //   `gastoCostosGenerales` para no romper mientras confirman el contrato.
+  // - Prorrateo sigue usando `prorrateoPromedio`; queda pendiente definir con
+  //   backend si es por lote o por litro (de ahí el sufijo /Lt en la UI).
   const foodCostValue = summary?.gastoAlimentacion ?? 0
+  const othersCostValue =
+    summary?.gastoOtros ?? summary?.gastoCostosGenerales ?? 0
   const prorrateoValue = summary?.prorrateoPromedio ?? 0
-  const generalCostsValue = summary?.gastoCostosGenerales ?? 0
+
+  // Mientras carga o si /resumen falla (ej. 403 por rol), mostramos "—"
+  // en lugar de "$0" para no confundir con "sin gastos".
+  const summaryReady = !isSummaryPending && !isSummaryError
 
   return (
     // El overflow-hidden en el contenedor principal evita cualquier scroll fantasma
@@ -199,7 +216,7 @@ const GeneralCosts = () => {
             Costos de alimentación
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
-            ${formatMoney(foodCostValue)}
+            {summaryReady ? `$${formatMoney(foodCostValue)}` : '—'}
           </h2>
         </div>
 
@@ -208,7 +225,7 @@ const GeneralCosts = () => {
             Otros costos
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
-            ${formatMoney(generalCostsValue)}
+            {summaryReady ? `$${formatMoney(othersCostValue)}` : '—'}
           </h2>
         </div>
 
@@ -217,7 +234,7 @@ const GeneralCosts = () => {
             Costo Prorrateo/Lote
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
-            ${formatDecimal(prorrateoValue)}/Lt
+            {summaryReady ? `$${formatDecimal(prorrateoValue)}/Lt` : '—'}
           </h2>
         </div>
       </div>

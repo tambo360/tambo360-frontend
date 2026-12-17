@@ -18,7 +18,7 @@ function getRodeoTitulo(rodeo: any) {
 }
 
 const BTN_BASE =
-  'flex items-center gap-2 rounded-md px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors'
+  'flex items-center justify-center gap-2 whitespace-nowrap rounded-md px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors'
 
 export default function InventarioRodeosTab() {
   const {
@@ -105,12 +105,13 @@ export default function InventarioRodeosTab() {
         </div>
       </div>
 
-      {/* Acciones */}
-      <div className="flex flex-wrap items-center justify-end gap-4 mt-2 mb-4">
+      {/* Acciones
+          BUG 4 FIX: mobile apilado a ancho completo, sm: fila alineada a la derecha */}
+      <div className="grid grid-cols-1 gap-3 mt-2 mb-4 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
         <button
           type="button"
           onClick={() => abrirAlta()}
-          className={`${BTN_BASE} bg-[#659711] hover:bg-[#537d0d]`}
+          className={`${BTN_BASE} w-full sm:w-auto bg-[#659711] hover:bg-[#537d0d]`}
         >
           <UserPlus size={18} />
           <span>Registrar alta</span>
@@ -120,7 +121,7 @@ export default function InventarioRodeosTab() {
         <button
           type="button"
           onClick={() => abrirBaja()}
-          className={`${BTN_BASE} bg-[#E53935] hover:bg-[#c62f2c]`}
+          className={`${BTN_BASE} w-full sm:w-auto bg-[#E53935] hover:bg-[#c62f2c]`}
         >
           <UserMinus size={18} />
           <span>Registrar baja</span>
@@ -129,7 +130,7 @@ export default function InventarioRodeosTab() {
         <button
           type="button"
           onClick={abrirTransferencia}
-          className={`${BTN_BASE} bg-[#D4A12A] hover:bg-[#b98a21]`}
+          className={`${BTN_BASE} w-full sm:w-auto bg-[#D4A12A] hover:bg-[#b98a21]`}
         >
           <Plus size={18} />
           <span>Transferencias</span>

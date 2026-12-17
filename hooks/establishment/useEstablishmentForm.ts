@@ -100,6 +100,20 @@ export function useEstablishmentForm() {
     })
   }, [establishmentData, config, reset])
 
+  // Radix Select puede emitir '' por su cuenta cuando el valor se carga después
+  // del montaje. Se ignora para no borrar el dato guardado.
+  const setSelectValue = (
+    field: 'tipoOrdenie' | 'provincia' | 'localidad',
+    value: string
+  ) => {
+    if (!value) return
+    setValue(field, value, { shouldValidate: true, shouldDirty: true })
+    // Al cambiar de provincia, la localidad anterior deja de ser válida
+    if (field === 'provincia') {
+      setValue('localidad', '', { shouldDirty: true })
+    }
+  }
+
   const onSubmit = async (data: EstablishmentFormData) => {
     try {
       await updateEstablishment({
@@ -159,7 +173,7 @@ export function useEstablishmentForm() {
     register,
     handleSubmit,
     submitForm,
-    setValue,
+    setSelectValue,
     watch,
     errors,
     isDirty,

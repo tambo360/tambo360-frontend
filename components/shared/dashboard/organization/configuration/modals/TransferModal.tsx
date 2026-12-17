@@ -156,8 +156,9 @@ const ModalShell = ({
         </button>
       </DialogHeader>
 
+      {/* BUG 1 FIX: se eliminó el <p>Nueva Transferencia</p> hardcodeado.
+          Ahora el único título es el DialogTitle de arriba. */}
       <div className="px-6 pb-4 space-y-3 flex-1 min-h-0 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-        <p className="text-sm font-bold text-gray-900">Nueva Transferencia</p>
         {children}
       </div>
 
@@ -226,18 +227,21 @@ const DaysInput = ({
   </div>
 )
 
+// BUG 2 FIX: TransferButton ahora acepta `disabled` y combina con `isPending`
 const TransferButton = ({
   isPending,
   onClick,
+  disabled,
 }: {
   isPending: boolean
   onClick: () => void
+  disabled: boolean
 }) => (
   <Button
     type="button"
-    disabled={isPending}
+    disabled={isPending || disabled}
     onClick={onClick}
-    className="h-10 px-14 text-sm font-semibold rounded-lg bg-[#D4A52D] hover:bg-[#BF9326] text-white shadow-sm"
+    className="h-10 px-14 text-sm font-semibold rounded-lg bg-[#D4A52D] hover:bg-[#BF9326] text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
   >
     {isPending ? 'Transfiriendo...' : 'Transferir'}
   </Button>
@@ -375,20 +379,33 @@ const RodeoTransferModal = ({
   const setPlazo = (id: string, v: string) =>
     setPlazos((prev) => ({ ...prev, [id]: v.replace(/\D/g, '') }))
 
+  // BUG 2 FIX: validación derivada para habilitar/deshabilitar el botón
+  const razaSel = razas.find((r) => r.idRaza === razaId)
+  const cantSeleccionada = Number(cantidades[razaId] || 0)
+  const cantValida =
+    !!razaSel && cantSeleccionada > 0 && cantSeleccionada <= razaSel.cantVacas
+  const isTransferDisabled =
+    !origenId ||
+    !destinoId ||
+    origenId === destinoId ||
+    !razaId ||
+    !cantValida ||
+    !motivo ||
+    !causa
+
   const handleTransfer = async () => {
     setError(null)
+    if (isTransferDisabled) return
     if (!origenId) return setError('Elegí el estado de origen')
     if (!destinoId) return setError('Elegí el estado de destino')
     if (origenId === destinoId)
       return setError('Origen y destino deben ser distintos')
     if (!razaId) return setError('Elegí una raza')
 
-    const razaSel = razas.find((r) => r.idRaza === razaId)
     if (!razaSel) return setError('Raza inválida')
-
-    const cant = Number(cantidades[razaId] || 0)
-    if (!cant || cant <= 0) return setError('Cantidad inválida')
-    if (cant > razaSel.cantVacas)
+    if (!cantSeleccionada || cantSeleccionada <= 0)
+      return setError('Cantidad inválida')
+    if (cantSeleccionada > razaSel.cantVacas)
       return setError(
         `Máximo ${razaSel.cantVacas} cabezas para ${razaSel.nombre.label}`
       )
@@ -404,7 +421,7 @@ const RodeoTransferModal = ({
         tipoSeguimiento: tipoSeguimiento as 'RODEO' | 'RODEO_UNICO',
         origen: origenId,
         destino: destinoId,
-        animal: { raza: razaId, cantVacas: cant },
+        animal: { raza: razaId, cantVacas: cantSeleccionada },
         retorno: calcularRetorno(dias),
         observacion: observacion || undefined,
       } as any
@@ -431,9 +448,16 @@ const RodeoTransferModal = ({
   return (
     <ModalShell
       open={open}
-      title="Inventario de Rodeos"
+      // BUG 1 FIX: título coherente con la acción (antes "Inventario de Rodeos")
+      title="Nueva Transferencia"
       onClose={handleClose}
-      footer={<TransferButton isPending={isPending} onClick={handleTransfer} />}
+      footer={
+        <TransferButton
+          isPending={isPending}
+          onClick={handleTransfer}
+          disabled={isTransferDisabled}
+        />
+      }
     >
       <SelectField
         label="Estado Origen"
@@ -610,8 +634,13 @@ const IndividualTransferModal = ({
     }
   }
 
+  // BUG 2 FIX: validación derivada para habilitar/deshabilitar el botón
+  const isTransferDisabled =
+    !animalId || !origen || !destino || origen === destino || !motivo || !causa
+
   const handleTransfer = async () => {
     setError(null)
+    if (isTransferDisabled) return
     if (!animalId) return setError('Elegí un animal')
     if (!origen) return setError('Elegí la categoría de origen')
     if (!destino) return setError('Elegí la categoría de destino')
@@ -656,9 +685,15 @@ const IndividualTransferModal = ({
   return (
     <ModalShell
       open={open}
-      title="Inventario por Animal"
+      title="Nueva Transferencia"
       onClose={handleClose}
-      footer={<TransferButton isPending={isPending} onClick={handleTransfer} />}
+      footer={
+        <TransferButton
+          isPending={isPending}
+          onClick={handleTransfer}
+          disabled={isTransferDisabled}
+        />
+      }
     >
       <SelectField
         label="Estado Origen"
