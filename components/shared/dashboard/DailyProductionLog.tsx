@@ -136,28 +136,33 @@ const DailyProductionLog = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {lotesPagina.map((batch: Lote) => (
-                <TableRow key={batch.idLote}>
-                  <TableCell>
-                    #{String(batch.numeroLote).padStart(3, '0')}
-                  </TableCell>
-                  <TableCell suppressHydrationWarning>
-                    {formatHora(batch.fechaProduccion)}
-                  </TableCell>
-                  <TableCell>{batch.producto?.nombre || '—'}</TableCell>
-                  <TableCell>
-                    {batch.cantidad
-                      ? `${Number(batch.cantidad).toLocaleString('es-AR')} ${batch.unidad || ''}`
-                      : '—'}
-                  </TableCell>
-                  <TableCell>
-                    {calcularMerma(batch).toLocaleString('es-AR')}
-                  </TableCell>
-                  <TableCell>
-                    ${calcularCostoTotal(batch).toLocaleString('es-AR')}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {lotesPagina.map((batch: Lote) => {
+                const mermaTotal = calcularMerma(batch)
+                const unidad = batch.unidad || 'L'
+
+                return (
+                  <TableRow key={batch.idLote}>
+                    <TableCell>
+                      #{String(batch.numeroLote).padStart(3, '0')}
+                    </TableCell>
+                    <TableCell suppressHydrationWarning>
+                      {formatHora(batch.fechaProduccion)}
+                    </TableCell>
+                    <TableCell>{batch.producto?.nombre || '—'}</TableCell>
+                    <TableCell>
+                      {batch.cantidad
+                        ? `${Number(batch.cantidad).toLocaleString('es-AR')} ${unidad}`
+                        : '—'}
+                    </TableCell>
+                    <TableCell>
+                      {`${mermaTotal.toLocaleString('es-AR')} ${unidad}`}
+                    </TableCell>
+                    <TableCell>
+                      ${calcularCostoTotal(batch).toLocaleString('es-AR')}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         ) : null}

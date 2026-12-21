@@ -21,18 +21,20 @@ const AlertsSection = () => {
     id: establishment?.data.establecimiento?.idEstablecimiento,
   })
 
+  const alertsCount = data?.data?.length ?? 0
+
   return (
     <Card className="w-full max-w-none">
       <CardContent className="space-y-6 px-0">
         <CardHeader className="flex items-center justify-between w-full">
           <CardTitle className="flex items-center gap-2 font-bold">
             <ShieldAlert
-              className={`w-6 text-white ${data?.data.lenght > 0 ? ' fill-red-main' : 'fill-black'}`}
+              className={`w-6 text-white ${alertsCount > 0 ? 'fill-red-main' : 'fill-black'}`}
             />{' '}
             Alertas
           </CardTitle>
 
-          {data?.data.length > 0 && (
+          {alertsCount > 0 && (
             <Button variant="ghost" size="sm" asChild>
               <Link href="/alertas">Ver todas</Link>
             </Button>
@@ -45,7 +47,7 @@ const AlertsSection = () => {
               <AlertCardSkeleton />
               <AlertCardSkeleton />
             </>
-          ) : data?.data.length > 0 ? (
+          ) : alertsCount > 0 ? (
             data?.data.map((alert: Alert) => (
               <AlertCard alert={alert} key={alert.id} />
             ))
@@ -56,8 +58,8 @@ const AlertsSection = () => {
                 TamboEngine.
               </p>
               <p className="text-[14px]">
-                Analizare tu producción en búsqueda de desvíos una vez que
-                comiences a cargar datos
+                Analizaré tu producción en búsqueda de desvíos una vez que
+                comiences a cargar datos.
               </p>
             </CardContent>
           )}

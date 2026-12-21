@@ -3,6 +3,7 @@ import ComparacionHistorica from '@/components/shared/dashboard/ComparacionHisto
 import DailyProductionLog from '@/components/shared/dashboard/DailyProductionLog'
 import AlertsSection from '@/components/shared/dashboard/AlertsSection'
 import { useCurrentMonth } from '@/hooks/dashboard/useCurrentMonth'
+import { useDashboardCards } from '@/hooks/dashboard/useDashboardCards'
 import { useCurrentUser } from '@/hooks/auth/useCurrentUser'
 import { StatCard } from '@/components/shared/StatCard'
 import { useEstablishment } from '@/hooks/establishment/useEstablishment'
@@ -11,7 +12,8 @@ import { Info, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 const Dashboard = () => {
-  const { data, isPending, isError, refetch, isRefetching } = useCurrentMonth()
+  const { data, isPending, isError, error, refetch, isRefetching } =
+    useCurrentMonth()
   const params = useParams()
   const estId = params?.id as string
   const { data: establishment } = useEstablishment({
@@ -21,29 +23,7 @@ const Dashboard = () => {
   const primerNombre = currentUser?.data?.nombre?.split(' ')[0]
 
   // GET /dashboard/mes-actual: una sola llamada alimenta las 5 cards
-  const actual = data?.actual
-  const variaciones = data?.variaciones
-  const comparacion = data?.mesPrevio ? `vs ${data.mesPrevio}` : undefined
-
-  const litrosLibres = actual?.litrosLibres ?? null
-  const precioMercado = actual?.precioMercado ?? null
-
-  const sinDatos = !isPending && !actual
-  const sinDatosNote = sinDatos ? 'Sin registros este mes' : undefined
-
-  const litrosLibresNote =
-    !isPending && litrosLibres == null
-      ? sinDatos
-        ? 'Se calcula al registrar producción'
-        : 'No se pudo calcular los litros libres'
-      : undefined
-
-  const precioMercadoNote =
-    !isPending && precioMercado == null
-      ? sinDatos
-        ? 'Disponible cuando haya datos del mes'
-        : 'No se pudo obtener el precio de mercado'
-      : undefined
+  const { cards, errorMessage } = useDashboardCards({ data, isPending, error })
 
   return (
     <div className="space-y-6 w-full max-w-full overflow-x-hidden">
@@ -68,8 +48,8 @@ const Dashboard = () => {
                 No se pudo mostrar el resumen del mes
               </p>
               <p className="text-sm text-amber-800">
-                Puede ser una cuenta nueva sin registros, o que el precio de
-                mercado no esté disponible en este momento.
+                {errorMessage ??
+                  'Puede ser una cuenta nueva sin registros, o que el precio de mercado no esté disponible en este momento.'}
               </p>
             </div>
           </div>
@@ -90,89 +70,41 @@ const Dashboard = () => {
 
       {/* Grid de 5 tarjetas, como en el diseño */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-        {/* actual.litros y variaciones.litros */}
         <StatCard
           title="Líquidos"
-          value={actual?.litros}
-          trend={
-            variaciones?.litros != null
-              ? {
-                  value: variaciones.litros,
-                  isPositive: variaciones.litros >= 0,
-                }
-              : null
-          }
-          unit="L"
-          description={comparacion}
-          note={sinDatosNote}
           isPending={isPending}
+          {...cards.litros}
+          unit="L"
         />
 
-        {/* actual.mermas y variaciones.mermas */}
         <StatCard
           title="Mermas totales"
-          value={actual?.mermas}
-          unit=""
-          note={sinDatosNote}
-          trend={
-            variaciones?.mermas != null
-              ? {
-                  value: variaciones.mermas,
-                  isPositive: variaciones.mermas <= 0, // Si baja es positivo (verde)
-                }
-              : null
-          }
-          description={comparacion}
           isPending={isPending}
+          {...cards.mermas}
+          unit="L"
         />
 
-        {/* actual.costos y variaciones.costos */}
         <StatCard
           title="Costos totales"
-          value={actual?.costos}
+          isPending={isPending}
+          {...cards.costos}
           unit="$ "
-          note={sinDatosNote}
-          trend={
-            variaciones?.costos != null
-              ? {
-                  value: variaciones.costos,
-                  isPositive: variaciones.costos <= 0, // Si baja es positivo (verde)
-                }
-              : null
-          }
-          description={comparacion}
-          isPending={isPending}
         />
 
-        {/* actual.litrosLibres (sin variación en el backend; puede ser negativo) */}
+        {/* Sin variación en el backend; puede ser negativo */}
         <StatCard
-          title="Litros Libres (100% Grasa)"
-          value={litrosLibres != null ? Math.round(litrosLibres) : '—'}
-          unit="L"
-          note={litrosLibresNote}
+          title="Litros Libres"
           isPending={isPending}
+          {...cards.litrosLibres}
+          unit="L"
         />
 
-        {/* actual.precioMercado y variaciones.precioMercado (ARS/L) */}
+        {/* TODO Bug 3: agregar href cuando se confirme a dónde lleva el detalle */}
         <StatCard
           title="Precio de mercado hoy"
-          value={precioMercado ? precioMercado.precio.toFixed(2) : '—'}
-          unit="$ "
-          description={
-            precioMercado
-              ? `Precio nacional ${precioMercado.mes}/${precioMercado.anio}`
-              : undefined
-          }
-          trend={
-            variaciones?.precioMercado != null
-              ? {
-                  value: variaciones.precioMercado,
-                  isPositive: variaciones.precioMercado >= 0, // Si sube o se mantiene, verde
-                }
-              : null
-          }
-          note={precioMercadoNote}
           isPending={isPending}
+          {...cards.precioMercado}
+          unit="$ "
         />
       </div>
 

@@ -13,18 +13,18 @@ interface FormattedStatValue {
 export const formatStatValue = (
   value?: string | number | null
 ): FormattedStatValue => {
-  const number = Number(value)
-
-  if (
-    value === null ||
-    value === undefined ||
-    value === '' ||
-    Number.isNaN(number)
-  ) {
+  if (value === null || value === undefined || value === '') {
     return { display: '—', full: '—' }
   }
 
-  const full = number.toLocaleString(LOCALE)
+  const numericValue =
+    typeof value === 'number' ? value : Number(String(value).replace(',', '.'))
+
+  if (Number.isNaN(numericValue)) {
+    return { display: '—', full: '—' }
+  }
+
+  const full = numericValue.toLocaleString(LOCALE)
 
   if (full.length < MAX_FULL_LENGTH) {
     return { display: full, full }
@@ -33,7 +33,7 @@ export const formatStatValue = (
   const display = new Intl.NumberFormat(LOCALE, {
     notation: 'compact',
     maximumFractionDigits: 1,
-  }).format(number)
+  }).format(numericValue)
 
   return { display, full }
 }

@@ -42,6 +42,12 @@ const toPositiveNumber = (raw: unknown, fallback: number): number => {
   return Number.isFinite(n) && n > 0 ? n : fallback
 }
 
+const toOptionalNumber = (raw: unknown): number | undefined => {
+  if (raw === null || raw === undefined || raw === '') return undefined
+  const n = Number(raw)
+  return Number.isFinite(n) && n >= 0 ? n : undefined
+}
+
 const toText = (raw: unknown): string => String(raw ?? '').trim()
 
 export function useEstablishmentForm() {
@@ -69,6 +75,7 @@ export function useEstablishmentForm() {
       tipoOrdenie: '',
       ordenie_dia: 2,
       promLitros: 0,
+      precioLitro: undefined,
       provincia: '',
       localidad: '',
     },
@@ -92,6 +99,17 @@ export function useEstablishmentForm() {
       promLitros: toPositiveNumber(
         leerCampo(cfg, 'litros_por_dia', 'promLitros'),
         1
+      ),
+      precioLitro: toOptionalNumber(
+        leerCampo(
+          cfg,
+          'precioLitro',
+          'precio_litro',
+          'precio_venta_leche',
+          'precioVentaLeche',
+          'precio_leche',
+          'precioLeche'
+        )
       ),
       // Si el establecimiento no trae la ubicación, usamos la del cuestionario
       // (el onboarding la guarda ahí) para no mandar vacío al guardar
@@ -124,6 +142,9 @@ export function useEstablishmentForm() {
         tipo_ordenie: data.tipoOrdenie,
         ordenie_dia: data.ordenie_dia,
         promLitros: data.promLitros,
+        ...(data.precioLitro !== undefined
+          ? { precioLitro: data.precioLitro }
+          : {}),
         ubicacion: {
           provincia: data.provincia,
           localidad: data.localidad,

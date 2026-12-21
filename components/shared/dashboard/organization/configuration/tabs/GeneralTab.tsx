@@ -232,6 +232,45 @@ export default function GeneralTab() {
             </div>
           </div>
 
+          {/* Campo: Precio de venta de la leche */}
+          <div className="flex flex-col gap-1.5">
+            <Label
+              htmlFor="precioLitro"
+              className="text-xs font-medium text-gray-700"
+            >
+              Precio de venta de la leche
+            </Label>
+            <div className="relative flex items-center">
+              <span className="pointer-events-none absolute left-3 text-sm text-gray-700">
+                $
+              </span>
+              <input
+                id="precioLitro"
+                type="number"
+                min={0}
+                step="any"
+                placeholder=""
+                {...register('precioLitro', {
+                  setValueAs: (v) =>
+                    v === '' || v === null || v === undefined
+                      ? undefined
+                      : Number(v),
+                })}
+                className={cn(
+                  'h-10 w-full pl-7 pr-3 rounded-lg border text-sm outline-none bg-[#F1F3F5] text-black transition-colors',
+                  errors.precioLitro
+                    ? 'border-red-500'
+                    : 'border-gray-200/80 focus:border-lime-600'
+                )}
+              />
+            </div>
+            {errors.precioLitro && (
+              <p className="text-xs font-medium text-[#E11D48]">
+                {errors.precioLitro.message}
+              </p>
+            )}
+          </div>
+
           {/* Campos: Provincia y Localidad */}
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">

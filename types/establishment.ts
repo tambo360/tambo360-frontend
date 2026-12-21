@@ -49,6 +49,10 @@ export const establishmentFormSchema = z.object({
   promLitros: z
     .number('El promedio de litros debe ser un número')
     .positive('El promedio de litros debe ser mayor que 0'),
+  precioLitro: z
+    .number('El precio de venta de la leche debe ser un número')
+    .min(0, 'El precio no puede ser negativo')
+    .optional(),
   provincia: z.string().min(1, 'La provincia es requerida'),
   localidad: z.string().min(1, 'La localidad es requerida'),
 })
@@ -69,6 +73,7 @@ export interface UpdateEstablishmentPayload {
   tipo_ordenie: string
   ordenie_dia: number
   promLitros: number
+  precioLitro?: number
   ubicacion: {
     provincia: string
     localidad: string
@@ -110,6 +115,7 @@ export interface Configuracion {
   cantVacas?: number
   cantOrdenies?: number
   promLitros?: number
+  precioLitro?: number
   tipoOrdenie?: TipoOrdenie
   ventaLeche?: VentaLeche
   empleados?: boolean
