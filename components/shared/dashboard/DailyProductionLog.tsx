@@ -1,4 +1,5 @@
 'use client'
+import { formatHora } from '@/utils/formatHora'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
@@ -20,11 +21,6 @@ import { useBatchesDay } from '@/hooks/batch/useBatchesDay'
 const PAGE_SIZE = 5
 
 // Helper: formatea la hora de forma segura
-const formatHora = (fecha?: string | null) => {
-  if (!fecha) return '—'
-  const hhmm = fecha.split('T')[1]
-  return hhmm ? hhmm.slice(0, 5) : '—'
-}
 
 // Helper: suma de mermas
 const calcularMerma = (batch: Lote) => {
