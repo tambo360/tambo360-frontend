@@ -71,7 +71,7 @@ function EstablishmentStep() {
             ¡Establecimiento creado correctamente!
           </h2>
           <p className="text-sm">
-            Ya puedes comenzar a configurar tu establencimiento
+            Ya puedes comenzar a configurar tu establecimiento.
           </p>
         </div>
         <Button
@@ -108,7 +108,7 @@ function EstablishmentStep() {
               <Label htmlFor="org-name">Nombre del establecimiento</Label>
               <Input
                 id="org-name"
-                placeholder="Ingrese el nombre del establecimiento"
+                placeholder="Las Manchitas"
                 maxLength={30}
                 {...register('name')}
                 disabled={isPending}
