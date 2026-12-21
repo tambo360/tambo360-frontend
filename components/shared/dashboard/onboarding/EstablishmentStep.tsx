@@ -15,7 +15,7 @@ const establishmentSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(3, 'El nombre debe tener al menos 3 caracteres')
+    .min(5, 'El nombre debe tener al menos 5 caracteres')
     .max(30, 'El nombre no puede exceder los 30 caracteres'),
 })
 
@@ -28,7 +28,7 @@ function EstablishmentStep() {
     register,
     handleSubmit,
     watch,
-    formState: { errors, submitCount },
+    formState: { errors },
   } = useForm({
     defaultValues: { name: '' },
     resolver: zodResolver(establishmentSchema),
@@ -36,7 +36,7 @@ function EstablishmentStep() {
   })
 
   const name = watch('name')
-  const isNameEmpty = !name?.trim()
+  const isNameTooShort = (name?.trim().length ?? 0) < 5
 
   const onSubmit = handleSubmit((data) => {
     mutate(data.name, {
@@ -113,7 +113,7 @@ function EstablishmentStep() {
                 {...register('name')}
                 disabled={isPending}
               />
-              {submitCount > 0 && errors.name && (
+              {errors.name && (
                 <p className="text-sm text-red-500">{errors.name.message}</p>
               )}
             </div>
@@ -130,7 +130,7 @@ function EstablishmentStep() {
                 variant="darkGreen"
                 className="w-33.25 h-12.5"
                 type="submit"
-                disabled={isPending || isNameEmpty}
+                disabled={isPending || isNameTooShort}
               >
                 {isPending ? 'Creando...' : 'Aceptar'}
               </Button>
