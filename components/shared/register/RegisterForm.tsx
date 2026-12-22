@@ -201,7 +201,7 @@ const RegisterForm = () => {
                 data-testid="full-name-input"
               />
               {!(submitCount > 0 && errors.nombre) && (
-                <p className="text-[10px] text-[#626059]">
+                <p className="text-[12px] text-[#626059]">
                   Requisitos: Debe ser mínimo de 3 caracteres.
                 </p>
               )}
@@ -234,6 +234,11 @@ const RegisterForm = () => {
                 disabled={isPending || isResendingEmail}
                 data-testid="email-input"
               />
+              {!(submitCount > 0 && errors.correo) && (
+                <p className="text-[12px] text-[#626059]">
+                  Formato válido: nombre@dominio.com
+                </p>
+              )}
               {submitCount > 0 && errors.correo && (
                 <p className="text-xs font-medium text-[#B91C1C]">
                   {errors.correo.message}
@@ -294,7 +299,7 @@ const RegisterForm = () => {
                 </Button>
               </div>
               {!(submitCount > 0 && errors.contraseña) && (
-                <p className="text-[10px] text-[#626059]">
+                <p className="text-[12px] text-[#626059]">
                   Requisitos: minimo 8 caracteres, mayúscula, minúscula, un
                   numero y un carácter especial.
                 </p>
@@ -358,6 +363,12 @@ const RegisterForm = () => {
                   )}
                 </Button>
               </div>
+              {!(submitCount > 0 && errors.confirmarContraseña) && (
+                <p className="text-[12px] text-[#626059]">
+                  La contraseña debe ser igual a la nueva contraseña,
+                  verifíquela para registrarse.
+                </p>
+              )}
               {submitCount > 0 && errors.confirmarContraseña && (
                 <p className="text-xs font-medium text-[#B91C1C]">
                   {errors.confirmarContraseña.message}
