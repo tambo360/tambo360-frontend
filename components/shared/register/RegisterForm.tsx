@@ -17,6 +17,18 @@ import Link from 'next/link'
 import TermsDialog from '@/components/shared/register/TermsDialog'
 import { allowOnlyLettersKeyDown, sanitizeLettersOnly } from '@/lib/utils'
 
+function extractApiErrors(errors: unknown): string[] {
+  if (!errors) return []
+  if (typeof errors === 'string') return [errors]
+  if (Array.isArray(errors)) return errors.flatMap(extractApiErrors)
+  if (typeof errors === 'object') {
+    const { message } = errors as { message?: unknown }
+    if (typeof message === 'string') return [message]
+    return Object.values(errors).flatMap(extractApiErrors)
+  }
+  return []
+}
+
 const RegisterForm = () => {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -84,9 +96,13 @@ const RegisterForm = () => {
 
   useEffect(() => {
     if (apiError) {
-      const message =
-        apiError.response?.data?.message || 'Ocurrió un error en el servidor'
-      showErrorMessage(message)
+      const data = apiError.response?.data
+      const messages = extractApiErrors(data?.errors)
+      showErrorMessage(
+        messages.length
+          ? messages.join('. ')
+          : data?.message || 'Ocurrió un error en el servidor'
+      )
     }
   }, [apiError, showErrorMessage])
 
@@ -147,21 +163,30 @@ const RegisterForm = () => {
                 Nombre*
               </Label>
               <Input
-                placeholder="Ingresa tu nombre y apellido"
+                placeholder="Ingresá tu nombre y apellido"
                 {...nombreField}
                 maxLength={50}
                 inputMode="text"
                 autoComplete="name"
-                onKeyDown={allowOnlyLettersKeyDown}
+                onKeyDown={(e) => {
+                  if (e.key === ' ') {
+                    e.preventDefault()
+                    return
+                  }
+                  allowOnlyLettersKeyDown(e)
+                }}
                 onChange={(e) => {
-                  e.target.value = sanitizeLettersOnly(e.target.value)
+                  e.target.value = sanitizeLettersOnly(e.target.value).replace(
+                    /\s/g,
+                    ''
+                  )
                   nombreField.onChange(e)
                 }}
                 onPaste={(e) => {
                   e.preventDefault()
                   const clean = sanitizeLettersOnly(
                     e.clipboardData.getData('text')
-                  )
+                  ).replace(/\s/g, '')
                   setValue('nombre', clean.slice(0, 50), {
                     shouldValidate: true,
                     shouldDirty: true,
@@ -177,7 +202,7 @@ const RegisterForm = () => {
               />
               {!(submitCount > 0 && errors.nombre) && (
                 <p className="text-[10px] text-[#626059]">
-                  Requisitos: Debe ser minimo de 3 caracteres.
+                  Requisitos: Debe ser mínimo de 3 caracteres.
                 </p>
               )}
               {submitCount > 0 && errors.nombre && (
@@ -199,7 +224,7 @@ const RegisterForm = () => {
                 Correo electrónico*
               </Label>
               <Input
-                placeholder="Ingresa tu correo electrónico"
+                placeholder="Ingresá tu correo electrónico"
                 {...register('correo')}
                 className={`h-11 ${
                   submitCount > 0 && errors.correo
@@ -232,6 +257,19 @@ const RegisterForm = () => {
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••••••"
                   {...register('contraseña')}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ') e.preventDefault()
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    const clean = e.clipboardData
+                      .getData('text')
+                      .replace(/\s/g, '')
+                    setValue('contraseña', clean.slice(0, 50), {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }}
                   maxLength={50}
                   className={`h-11 ${
                     submitCount > 0 && errors.contraseña
@@ -257,8 +295,8 @@ const RegisterForm = () => {
               </div>
               {!(submitCount > 0 && errors.contraseña) && (
                 <p className="text-[10px] text-[#626059]">
-                  Requisitos: 8 caracteres, mayúscula, minúscula y carácter
-                  especial.
+                  Requisitos: minimo 8 caracteres, mayúscula, minúscula, un
+                  numero y un carácter especial.
                 </p>
               )}
               {submitCount > 0 && errors.contraseña && (
@@ -284,6 +322,19 @@ const RegisterForm = () => {
                   type={showConfirmPassword ? 'text' : 'password'}
                   placeholder="••••••••••••"
                   {...register('confirmarContraseña')}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ') e.preventDefault()
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    const clean = e.clipboardData
+                      .getData('text')
+                      .replace(/\s/g, '')
+                    setValue('confirmarContraseña', clean.slice(0, 50), {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }}
                   maxLength={50}
                   className={`h-11 ${
                     submitCount > 0 && errors.confirmarContraseña
@@ -362,13 +413,13 @@ const RegisterForm = () => {
             </Button>
             <div className="text-center py-6 border-t border-[#F2F1EC]">
               <p className="text-sm text-[#626059]">
-                ¿Ya tienes una cuenta?{' '}
+                ¿Ya tenés una cuenta?{' '}
                 <Link
                   href="/iniciar-sesion"
                   data-testid="login-link"
                   className="font-bold text-[#0B1001] hover:underline"
                 >
-                  Inicia sesión
+                  Iniciá sesión
                 </Link>
               </p>
             </div>
@@ -387,12 +438,12 @@ const RegisterForm = () => {
             />
           </div>
           <h2 className="text-4xl font-bold tracking-tight text-[#0B1001]">
-            Revisa tu email
+            Revisá tu email
           </h2>
           <p className="text-sm text-center text-[#626059]">
-            Enviamos un enlace de activacion a{' '}
-            <span className="underline">{email}</span>. Hacé clic en el enlace
-            para activar tu cuenta y comenzar a usar Tambo360
+            Enviamos un enlace de activación a{' '}
+            <span className="underline">{email}</span>. Haga clic en el enlace
+            para activar su cuenta y comenzar a usar Tambo360
           </p>
           <div className="w-full space-y-4 pb-7">
             <Button

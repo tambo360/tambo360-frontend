@@ -10,7 +10,7 @@ export function useRegister() {
 
   return useMutation<
     { user: User },
-    AxiosError<{ message: string }>,
+    AxiosError<{ message?: string; errors?: unknown }>,
     RegisterData
   >({
     mutationFn: async (values: RegisterData) => {
