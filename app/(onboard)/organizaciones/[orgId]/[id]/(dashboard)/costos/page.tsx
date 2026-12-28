@@ -21,6 +21,7 @@ import {
   TableRow,
   TableCell,
 } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
 import RegisterNewCost from '@/components/shared/dashboard/generalCost/RegisterNewCost'
 import { useGeneralCosts } from '@/hooks/generalCost/useGeneralCosts'
 import { useGeneralCostsSummary } from '@/hooks/generalCost/useGeneralCostsSummary'
@@ -161,18 +162,18 @@ const GeneralCosts = () => {
   const loading = isCostsPending || isDeleting
 
   // Valores del resumen.
-  // - "Otros costos" usa `gastoOtros` si backend lo envía; si no, cae a
-  //   `gastoCostosGenerales` para no romper mientras confirman el contrato.
-  // - Prorrateo sigue usando `prorrateoPromedio`; queda pendiente definir con
-  //   backend si es por lote o por litro (de ahí el sufijo /Lt en la UI).
+  // - "Otros costos" excluye alimentación (`gastoOtros`).
+  // - El prorrateo es gasto total / lotes completos, por eso se muestra /Lote.
   const foodCostValue = summary?.gastoAlimentacion ?? 0
-  const othersCostValue =
-    summary?.gastoOtros ?? summary?.gastoCostosGenerales ?? 0
+  const othersCostValue = summary?.gastoOtros ?? 0
   const prorrateoValue = summary?.prorrateoPromedio ?? 0
 
-  // Mientras carga o si /resumen falla (ej. 403 por rol), mostramos "—"
-  // en lugar de "$0" para no confundir con "sin gastos".
-  const summaryReady = !isSummaryPending && !isSummaryError
+  // Mientras carga mostramos un skeleton; si /resumen falla (ej. 403 por rol),
+  // "—" en lugar de "$0" para no confundir con "sin gastos".
+  const renderSummaryValue = (text: string) => {
+    if (isSummaryPending) return <Skeleton className="h-8 w-32" />
+    return isSummaryError ? '—' : text
+  }
 
   return (
     // El overflow-hidden en el contenedor principal evita cualquier scroll fantasma
@@ -216,7 +217,7 @@ const GeneralCosts = () => {
             Costos de alimentación
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
-            {summaryReady ? `$${formatMoney(foodCostValue)}` : '—'}
+            {renderSummaryValue(`$${formatMoney(foodCostValue)}`)}
           </h2>
         </div>
 
@@ -225,7 +226,7 @@ const GeneralCosts = () => {
             Otros costos
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
-            {summaryReady ? `$${formatMoney(othersCostValue)}` : '—'}
+            {renderSummaryValue(`$${formatMoney(othersCostValue)}`)}
           </h2>
         </div>
 
@@ -234,7 +235,7 @@ const GeneralCosts = () => {
             Costo Prorrateo/Lote
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
-            {summaryReady ? `$${formatDecimal(prorrateoValue)}/Lt` : '—'}
+            {renderSummaryValue(`$${formatDecimal(prorrateoValue)}/Lote`)}
           </h2>
         </div>
       </div>

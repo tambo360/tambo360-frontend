@@ -130,9 +130,8 @@ export const DEFAULT_GENERAL_COST_PERIOD: GeneralCostPeriod = getMonthPeriod(
 export interface EconomicSummary {
   periodo: GeneralCostPeriod
   gastoAlimentacion: number
-  // Backend devuelve `gastoOtros` en la práctica, aunque no está en la doc.
-  // Lo dejamos opcional hasta que lo confirmen/documenten.
-  gastoOtros?: number
+  // Total de costos sin alimentación
+  gastoOtros: number
   gastoCostosGenerales: number
   gastoTotal: number
   lotesCompletos: number
