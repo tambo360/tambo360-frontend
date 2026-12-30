@@ -14,7 +14,20 @@ import { useErrorMessage } from '@/hooks/useErrorMessage'
 import { CardContent } from '@/components/ui/card'
 import { useResendEmail } from '@/hooks/auth/useResendEmail'
 import Link from 'next/link'
+import TermsDialog from '@/components/shared/register/TermsDialog'
 import { allowOnlyLettersKeyDown, sanitizeLettersOnly } from '@/lib/utils'
+
+function extractApiErrors(errors: unknown): string[] {
+  if (!errors) return []
+  if (typeof errors === 'string') return [errors]
+  if (Array.isArray(errors)) return errors.flatMap(extractApiErrors)
+  if (typeof errors === 'object') {
+    const { message } = errors as { message?: unknown }
+    if (typeof message === 'string') return [message]
+    return Object.values(errors).flatMap(extractApiErrors)
+  }
+  return []
+}
 
 const RegisterForm = () => {
   const [showPassword, setShowPassword] = useState(false)
@@ -83,9 +96,13 @@ const RegisterForm = () => {
 
   useEffect(() => {
     if (apiError) {
-      const message =
-        apiError.response?.data?.message || 'Ocurrió un error en el servidor'
-      showErrorMessage(message)
+      const data = apiError.response?.data
+      const messages = extractApiErrors(data?.errors)
+      showErrorMessage(
+        messages.length
+          ? messages.join('. ')
+          : data?.message || 'Ocurrió un error en el servidor'
+      )
     }
   }, [apiError, showErrorMessage])
 
@@ -138,48 +155,55 @@ const RegisterForm = () => {
             <div className="space-y-1.5 text-left">
               <Label
                 className={`text-sm font-bold ${
-                  submitCount > 0 && errors.nombre
-                    ? 'text-[#B91C1C]'
-                    : 'text-[#0B1001]'
+                  errors.nombre ? 'text-[#B91C1C]' : 'text-[#0B1001]'
                 }`}
               >
                 Nombre*
               </Label>
               <Input
-                placeholder="Ingresa tu nombre y apellido"
+                placeholder="Ingresá tu nombre y apellido"
                 {...nombreField}
                 maxLength={50}
                 inputMode="text"
                 autoComplete="name"
-                onKeyDown={allowOnlyLettersKeyDown}
+                onKeyDown={(e) => {
+                  if (e.key === ' ') {
+                    e.preventDefault()
+                    return
+                  }
+                  allowOnlyLettersKeyDown(e)
+                }}
                 onChange={(e) => {
-                  e.target.value = sanitizeLettersOnly(e.target.value)
+                  e.target.value = sanitizeLettersOnly(e.target.value).replace(
+                    /\s/g,
+                    ''
+                  )
                   nombreField.onChange(e)
                 }}
                 onPaste={(e) => {
                   e.preventDefault()
                   const clean = sanitizeLettersOnly(
                     e.clipboardData.getData('text')
-                  )
+                  ).replace(/\s/g, '')
                   setValue('nombre', clean.slice(0, 50), {
                     shouldValidate: true,
                     shouldDirty: true,
                   })
                 }}
                 className={`h-11 ${
-                  submitCount > 0 && errors.nombre
+                  errors.nombre
                     ? 'border-[#F87171] bg-[#FCE8E5]/30'
                     : 'border-[#D1CFCA] bg-[#F9F9F7]'
                 }`}
                 disabled={isPending || isResendingEmail}
                 data-testid="full-name-input"
               />
-              {!(submitCount > 0 && errors.nombre) && (
-                <p className="text-[10px] text-[#626059]">
-                  Requisitos: Debe ser minimo de 3 caracteres.
+              {!errors.nombre && (
+                <p className="text-[12px] text-[#626059]">
+                  Requisitos: Debe ser mínimo de 3 caracteres.
                 </p>
               )}
-              {submitCount > 0 && errors.nombre && (
+              {errors.nombre && (
                 <p className="text-xs font-medium text-[#B91C1C]">
                   {errors.nombre.message}
                 </p>
@@ -190,25 +214,28 @@ const RegisterForm = () => {
             <div className="space-y-1.5 text-left">
               <Label
                 className={`text-sm font-bold ${
-                  submitCount > 0 && errors.correo
-                    ? 'text-[#B91C1C]'
-                    : 'text-[#0B1001]'
+                  errors.correo ? 'text-[#B91C1C]' : 'text-[#0B1001]'
                 }`}
               >
                 Correo electrónico*
               </Label>
               <Input
-                placeholder="Ingresa tu correo electrónico"
+                placeholder="Ingresá tu correo electrónico"
                 {...register('correo')}
                 className={`h-11 ${
-                  submitCount > 0 && errors.correo
+                  errors.correo
                     ? 'border-[#F87171] bg-[#FCE8E5]/30'
                     : 'border-[#D1CFCA] bg-[#F9F9F7]'
                 }`}
                 disabled={isPending || isResendingEmail}
                 data-testid="email-input"
               />
-              {submitCount > 0 && errors.correo && (
+              {!errors.correo && (
+                <p className="text-[12px] text-[#626059]">
+                  Formato válido: nombre@dominio.com
+                </p>
+              )}
+              {errors.correo && (
                 <p className="text-xs font-medium text-[#B91C1C]">
                   {errors.correo.message}
                 </p>
@@ -219,9 +246,7 @@ const RegisterForm = () => {
             <div className="space-y-1.5 text-left">
               <Label
                 className={`text-sm font-bold ${
-                  submitCount > 0 && errors.contraseña
-                    ? 'text-[#B91C1C]'
-                    : 'text-[#0B1001]'
+                  errors.contraseña ? 'text-[#B91C1C]' : 'text-[#0B1001]'
                 }`}
               >
                 Contraseña*
@@ -231,9 +256,22 @@ const RegisterForm = () => {
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••••••"
                   {...register('contraseña')}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ') e.preventDefault()
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    const clean = e.clipboardData
+                      .getData('text')
+                      .replace(/\s/g, '')
+                    setValue('contraseña', clean.slice(0, 50), {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }}
                   maxLength={50}
                   className={`h-11 ${
-                    submitCount > 0 && errors.contraseña
+                    errors.contraseña
                       ? 'border-[#F87171] bg-[#FCE8E5]/30'
                       : 'border-[#D1CFCA] bg-[#F9F9F7]'
                   }`}
@@ -254,13 +292,13 @@ const RegisterForm = () => {
                   )}
                 </Button>
               </div>
-              {!(submitCount > 0 && errors.contraseña) && (
-                <p className="text-[10px] text-[#626059]">
-                  Requisitos: 8 caracteres, mayúscula, minúscula y carácter
-                  especial.
+              {!errors.contraseña && (
+                <p className="text-[12px] text-[#626059]">
+                  Requisitos: minimo 8 caracteres, mayúscula, minúscula, un
+                  numero y un carácter especial.
                 </p>
               )}
-              {submitCount > 0 && errors.contraseña && (
+              {errors.contraseña && (
                 <p className="text-xs font-medium text-[#B91C1C]">
                   {errors.contraseña.message}
                 </p>
@@ -271,7 +309,7 @@ const RegisterForm = () => {
             <div className="space-y-1.5 text-left">
               <Label
                 className={`text-sm font-bold ${
-                  submitCount > 0 && errors.confirmarContraseña
+                  errors.confirmarContraseña
                     ? 'text-[#B91C1C]'
                     : 'text-[#0B1001]'
                 }`}
@@ -283,9 +321,22 @@ const RegisterForm = () => {
                   type={showConfirmPassword ? 'text' : 'password'}
                   placeholder="••••••••••••"
                   {...register('confirmarContraseña')}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ') e.preventDefault()
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    const clean = e.clipboardData
+                      .getData('text')
+                      .replace(/\s/g, '')
+                    setValue('confirmarContraseña', clean.slice(0, 50), {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }}
                   maxLength={50}
                   className={`h-11 ${
-                    submitCount > 0 && errors.confirmarContraseña
+                    errors.confirmarContraseña
                       ? 'border-[#F87171] bg-[#FCE8E5]/30'
                       : 'border-[#D1CFCA] bg-[#F9F9F7]'
                   }`}
@@ -306,7 +357,13 @@ const RegisterForm = () => {
                   )}
                 </Button>
               </div>
-              {submitCount > 0 && errors.confirmarContraseña && (
+              {!errors.confirmarContraseña && (
+                <p className="text-[12px] text-[#626059]">
+                  La contraseña debe ser igual a la nueva contraseña,
+                  verifíquela para registrarse.
+                </p>
+              )}
+              {errors.confirmarContraseña && (
                 <p className="text-xs font-medium text-[#B91C1C]">
                   {errors.confirmarContraseña.message}
                 </p>
@@ -330,17 +387,21 @@ const RegisterForm = () => {
                     onBlur={field.onBlur}
                     disabled={isPending || isResendingEmail}
                     aria-required
+                    aria-label="Acepto los Términos y Condiciones"
                     className="border-[#D1CFCA] bg-[#F9F9F7] data-[state=checked]:border-[#0B1001] data-[state=checked]:bg-[#0B1001] data-[state=checked]:text-[#FFFBF1]"
                     data-testid="terms-checkbox"
                   />
                 )}
               />
-              <Label
-                htmlFor="aceptaTerminos"
-                className="cursor-pointer text-sm font-normal text-[#0B1001]"
-              >
-                Acepto los Términos y Condiciones*
-              </Label>
+              <TermsDialog>
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-xs text-left text-sm leading-none text-[#0B1001] underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  data-testid="terms-trigger"
+                >
+                  Acepto los Términos y Condiciones*
+                </button>
+              </TermsDialog>
             </div>
           </div>
 
@@ -357,13 +418,13 @@ const RegisterForm = () => {
             </Button>
             <div className="text-center py-6 border-t border-[#F2F1EC]">
               <p className="text-sm text-[#626059]">
-                ¿Ya tienes una cuenta?{' '}
+                ¿Ya tenés una cuenta?{' '}
                 <Link
                   href="/iniciar-sesion"
                   data-testid="login-link"
                   className="font-bold text-[#0B1001] hover:underline"
                 >
-                  Inicia sesión
+                  Iniciá sesión
                 </Link>
               </p>
             </div>
@@ -382,12 +443,12 @@ const RegisterForm = () => {
             />
           </div>
           <h2 className="text-4xl font-bold tracking-tight text-[#0B1001]">
-            Revisa tu email
+            Revisá tu email
           </h2>
           <p className="text-sm text-center text-[#626059]">
-            Enviamos un enlace de activacion a{' '}
-            <span className="underline">{email}</span>. Hacé clic en el enlace
-            para activar tu cuenta y comenzar a usar Tambo360
+            Enviamos un enlace de activación a{' '}
+            <span className="underline">{email}</span>. Haga clic en el enlace
+            para activar su cuenta y comenzar a usar Tambo360
           </p>
           <div className="w-full space-y-4 pb-7">
             <Button

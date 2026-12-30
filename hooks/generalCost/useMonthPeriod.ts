@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import { getMonthPeriod } from '@/types/generalCost'
 
 export function useMonthPeriod() {
+  // Fecha local (no UTC): evita saltar de mes en el borde del día en UTC-5
   const today = new Date()
-  const currentYear = today.getUTCFullYear()
-  const currentMonth = today.getUTCMonth()
+  const currentYear = today.getFullYear()
+  const currentMonth = today.getMonth()
 
   const [cursor, setCursor] = useState({
     year: currentYear,

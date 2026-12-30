@@ -42,6 +42,12 @@ const toPositiveNumber = (raw: unknown, fallback: number): number => {
   return Number.isFinite(n) && n > 0 ? n : fallback
 }
 
+const toOptionalNumber = (raw: unknown): number | undefined => {
+  if (raw === null || raw === undefined || raw === '') return undefined
+  const n = Number(raw)
+  return Number.isFinite(n) && n >= 0 ? n : undefined
+}
+
 const toText = (raw: unknown): string => String(raw ?? '').trim()
 
 export function useEstablishmentForm() {
@@ -69,6 +75,7 @@ export function useEstablishmentForm() {
       tipoOrdenie: '',
       ordenie_dia: 2,
       promLitros: 0,
+      precioLitro: undefined,
       provincia: '',
       localidad: '',
     },
@@ -93,12 +100,37 @@ export function useEstablishmentForm() {
         leerCampo(cfg, 'litros_por_dia', 'promLitros'),
         1
       ),
+      precioLitro: toOptionalNumber(
+        leerCampo(
+          cfg,
+          'precioLitro',
+          'precio_litro',
+          'precio_venta_leche',
+          'precioVentaLeche',
+          'precio_leche',
+          'precioLeche'
+        )
+      ),
       // Si el establecimiento no trae la ubicación, usamos la del cuestionario
       // (el onboarding la guarda ahí) para no mandar vacío al guardar
       provincia: toText(est?.provincia) || toText(cfg.provincia),
       localidad: toText(est?.localidad) || toText(cfg.localidad),
     })
   }, [establishmentData, config, reset])
+
+  // Radix Select puede emitir '' por su cuenta cuando el valor se carga después
+  // del montaje. Se ignora para no borrar el dato guardado.
+  const setSelectValue = (
+    field: 'tipoOrdenie' | 'provincia' | 'localidad',
+    value: string
+  ) => {
+    if (!value) return
+    setValue(field, value, { shouldValidate: true, shouldDirty: true })
+    // Al cambiar de provincia, la localidad anterior deja de ser válida
+    if (field === 'provincia') {
+      setValue('localidad', '', { shouldDirty: true })
+    }
+  }
 
   const onSubmit = async (data: EstablishmentFormData) => {
     try {
@@ -110,6 +142,9 @@ export function useEstablishmentForm() {
         tipo_ordenie: data.tipoOrdenie,
         ordenie_dia: data.ordenie_dia,
         promLitros: data.promLitros,
+        ...(data.precioLitro !== undefined
+          ? { precioLitro: data.precioLitro }
+          : {}),
         ubicacion: {
           provincia: data.provincia,
           localidad: data.localidad,
@@ -159,7 +194,7 @@ export function useEstablishmentForm() {
     register,
     handleSubmit,
     submitForm,
-    setValue,
+    setSelectValue,
     watch,
     errors,
     isDirty,

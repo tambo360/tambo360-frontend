@@ -23,6 +23,17 @@ interface Props {
 
 const PAGE_SIZE = 10
 
+// BUG 3.5 FIX: normaliza labels que llegan del backend sin tilde/espacio.
+// TODO(backend): corregir en origen ("Alta medica" → "Alta médica", etc.)
+const DISPLAY_FIX: Record<string, string> = {
+  'Alta medica': 'Alta médica',
+  'Alta Medica': 'Alta médica',
+  Recuperacion: 'Recuperación',
+  TRANSFERENCIA_RECUPERACION: 'Recuperación',
+  ALTA_MEDICA: 'Alta médica',
+}
+const fixLabel = (s: string) => DISPLAY_FIX[s] ?? s
+
 // Columnas según el diseño de Figma
 const HEADERS = [
   'Origen',
@@ -35,18 +46,8 @@ const HEADERS = [
 ]
 
 export function TransferenciasTable({ transferencias }: Props) {
-  const {
-    pageItems,
-    page,
-    totalPages,
-    total,
-    from,
-    to,
-    hasPrev,
-    hasNext,
-    prev,
-    next,
-  } = usePagination(transferencias, PAGE_SIZE)
+  const { pageItems, page, totalPages, total, hasPrev, hasNext, prev, next } =
+    usePagination(transferencias, PAGE_SIZE)
 
   return (
     <div className="w-full rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -54,15 +55,27 @@ export function TransferenciasTable({ transferencias }: Props) {
         <table className="w-full min-w-[800px] text-sm">
           <thead>
             <tr className="bg-[#E8EEF5] text-xs font-bold text-slate-700">
-              <th className="px-6 py-4 text-left font-bold">Origen</th>
-              <th className="px-6 py-4 text-left font-bold">Destino</th>
-              <th className="px-6 py-4 text-center font-bold">Cantidad</th>
-              <th className="px-6 py-4 text-center font-bold">
+              <th className="px-6 py-4 text-left font-bold whitespace-nowrap">
+                Origen
+              </th>
+              <th className="px-6 py-4 text-left font-bold whitespace-nowrap">
+                Destino
+              </th>
+              <th className="px-6 py-4 text-center font-bold whitespace-nowrap">
+                Cantidad
+              </th>
+              <th className="px-6 py-4 text-center font-bold whitespace-nowrap">
                 Plazo de retorno
               </th>
-              <th className="px-6 py-4 text-left font-bold">Causa</th>
-              <th className="px-6 py-4 text-left font-bold">Motivo</th>
-              <th className="px-6 py-4 text-center font-bold">Estado</th>
+              <th className="px-6 py-4 text-left font-bold whitespace-nowrap">
+                Causa
+              </th>
+              <th className="px-6 py-4 text-left font-bold whitespace-nowrap">
+                Motivo
+              </th>
+              <th className="px-6 py-4 text-center font-bold whitespace-nowrap">
+                Estado
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -79,24 +92,28 @@ export function TransferenciasTable({ transferencias }: Props) {
 
             {pageItems.map((t) => (
               <tr key={t.id} className="hover:bg-slate-50/50 transition-colors">
-                <td className="px-6 py-5 text-xs font-bold text-slate-900">
+                <td className="px-6 py-5 text-xs font-bold text-slate-900 whitespace-nowrap">
                   {t.origen}
                 </td>
-                <td className="px-6 py-5 text-xs text-slate-700">
+                <td className="px-6 py-5 text-xs text-slate-700 whitespace-nowrap">
                   {t.destino}
                 </td>
-                <td className="px-6 py-5 text-sm font-bold text-slate-900 text-center">
+                <td className="px-6 py-5 text-sm font-bold text-slate-900 text-center whitespace-nowrap">
                   {t.cantidad}
                 </td>
-                <td className="px-6 py-5 text-sm font-bold text-slate-900 text-center">
+                <td className="px-6 py-5 text-sm font-bold text-slate-900 text-center whitespace-nowrap">
                   {t.plazoRetornoDias !== null
-                    ? `${t.plazoRetornoDias}dias` // En Figma dice "5dias" junto, sin espacio
+                    ? `${t.plazoRetornoDias} días`
                     : '—'}
                 </td>
-                <td className="px-6 py-5 text-xs text-slate-700">{t.causa}</td>
-                <td className="px-6 py-5 text-xs text-slate-700">{t.motivo}</td>
-                <td className="px-6 py-5 text-xs font-semibold text-slate-500 text-center uppercase">
-                  {t.estado}
+                <td className="px-6 py-5 text-xs text-slate-700 whitespace-nowrap">
+                  {fixLabel(t.causa)}
+                </td>
+                <td className="px-6 py-5 text-xs text-slate-700 whitespace-nowrap">
+                  {fixLabel(t.motivo)}
+                </td>
+                <td className="px-6 py-5 text-xs font-semibold text-slate-500 text-center uppercase whitespace-nowrap">
+                  {fixLabel(t.estado)}
                 </td>
               </tr>
             ))}
@@ -104,10 +121,12 @@ export function TransferenciasTable({ transferencias }: Props) {
         </table>
       </div>
 
+      {/* BUG 3.6 FIX: único pie de paginación, coherente con los registros visibles */}
       {total > 0 && (
         <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-3">
           <p className="text-xs text-slate-500">
-            Mostrando {from} de {total} registros
+            Mostrando {pageItems.length} de {total} registros
+            {totalPages > 1 ? ` · Página ${page} de ${totalPages}` : ''}
           </p>
 
           <div className="flex items-center gap-1.5">

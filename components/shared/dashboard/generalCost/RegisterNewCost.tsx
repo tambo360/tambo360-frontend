@@ -1,6 +1,6 @@
 'use client'
 
-import { Info, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -20,99 +20,58 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { ConnectionErrorModal } from '@/components/ConnectionErrorModal'
-import { useConnectionError } from '@/hooks/connection/useConnectionError'
-import { useCreateGeneralCost } from '@/hooks/generalCost/useCreateGeneralCost'
 import { useCostCategories } from '@/hooks/generalCost/useCostCategories'
-import { useErrorMessage } from '@/hooks/useErrorMessage'
+import { useGeneralCostForm } from '@/hooks/generalCost/useGeneralCostForm'
 import {
   COST_DESCRIPTION_MAX,
+  CostToEdit,
   getCostDateRange,
-  newGeneralCostSchema,
-  CreateNewCostRequest,
 } from '@/types/generalCost'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
 
 interface RegisterNewCostProps {
   open: boolean
+  costToEdit?: CostToEdit | null
   onClose: () => void
   onOpen?: () => void
 }
 
-const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
+const RegisterNewCost = ({
+  open,
+  costToEdit,
+  onClose,
+  onOpen,
+}: RegisterNewCostProps) => {
   // Rango de fechas calculado con la fecha local de hoy
   const { min: minDate, max: maxDate } = getCostDateRange()
-
-  const { mutateAsync, isPending } = useCreateGeneralCost()
   const { categories } = useCostCategories()
-  const { showErrorMessage } = useErrorMessage()
-  const {
-    showConnectionError,
-    handleSubmitWithConnectionCheck,
-    retry,
-    dismiss,
-  } = useConnectionError({
-    onServerError: showErrorMessage,
-    closeParentDialog: onClose,
-    openParentDialog: onOpen,
-  })
-
   const {
     register,
     control,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(newGeneralCostSchema),
-    defaultValues: {
-      tipoCosto: undefined,
-      descripcion: '',
-      monto: '',
-      fecha: maxDate,
-    },
-  })
-
-  const busy = isSubmitting || isPending
-
-  const closeDialog = () => {
-    onClose()
-    setTimeout(() => {
-      reset({
-        tipoCosto: undefined,
-        descripcion: '',
-        monto: '',
-        fecha: getCostDateRange().max,
-      })
-    }, 200)
-  }
-
-  const onFormSubmit = handleSubmit(
-    handleSubmitWithConnectionCheck(async (data) => {
-      const payload: CreateNewCostRequest = {
-        tipoCosto: data.tipoCosto,
-        descripcion: data.descripcion?.trim() || undefined,
-        monto: data.monto,
-        fecha: new Date(data.fecha).toISOString(),
-      }
-      await mutateAsync({ values: payload })
-      closeDialog()
-    })
-  )
+    errors,
+    onSubmit,
+    isEditing,
+    busy,
+    showConnectionError,
+    retry,
+    cancelRetry,
+  } = useGeneralCostForm({ open, costToEdit, onClose, onOpen })
 
   return (
     <>
-      <Dialog open={open} onOpenChange={closeDialog}>
+      <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
         {/* [&>button]:hidden oculta la X automática del diálogo; usamos la del diseño */}
         <DialogContent className="w-full max-w-125 bg-white rounded-xl p-0 overflow-hidden gap-0 border-gray-200 [&>button]:hidden">
-          <DialogHeader className="px-6 pt-5 pb-1 text-left">
-            <div className="flex items-start justify-between gap-4">
-              <DialogTitle className="text-2xl font-extrabold text-gray-900">
-                Nuevo costo
+          <DialogHeader className="px-6 pt-5 pb-3">
+            <div className="flex items-start gap-4">
+              {/* Espaciador para que el título quede centrado */}
+              <span className="w-9 shrink-0" aria-hidden />
+              <DialogTitle className="flex-1 text-center text-2xl font-extrabold uppercase text-gray-900">
+                {isEditing ? 'Editar gasto' : 'Nuevo gasto'}
               </DialogTitle>
               <button
                 type="button"
-                onClick={closeDialog}
+                onClick={onClose}
                 disabled={busy}
                 aria-label="Cerrar"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50"
@@ -124,11 +83,50 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
 
           {/* noValidate: evita el globo nativo del navegador y deja que zod muestre los errores debajo de cada campo */}
           <form
-            onSubmit={onFormSubmit}
+            onSubmit={onSubmit}
             noValidate
             className="px-6 pb-5 pt-2 space-y-3"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-gray-900">
+                  Tipo de gasto
+                </Label>
+                <Controller
+                  name="tipoCosto"
+                  control={control}
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ?? ''}
+                      onValueChange={field.onChange}
+                      disabled={busy}
+                    >
+                      <SelectTrigger className="w-full data-[size=default]:h-11 rounded-xl border-slate-100 bg-white shadow-md">
+                        <SelectValue placeholder="Seleccionar tipo de gasto" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {/* Las categorías vienen del endpoint (con respaldo local si no hay conexión) */}
+                          {categories.map((category) => (
+                            <SelectItem
+                              key={category.value}
+                              value={category.value}
+                            >
+                              {category.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.tipoCosto && (
+                  <span className="text-[11px] text-red-500 font-medium">
+                    {errors.tipoCosto.message}
+                  </span>
+                )}
+              </div>
+
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-900">
                   Fecha
@@ -136,9 +134,9 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
                 <Input
                   id="fecha"
                   type="date"
-                  min={minDate}
+                  min={isEditing ? undefined : minDate}
                   max={maxDate}
-                  className="h-10 rounded-lg border-0 bg-slate-100 shadow-none"
+                  className="h-11 rounded-xl border-slate-100 bg-white shadow-md"
                   {...register('fecha')}
                   disabled={busy}
                 />
@@ -148,7 +146,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
                   </span>
                 )}
               </div>
-
+              {/* Hora: pendiente hasta que el backend la integre.
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-900">
                   Hora
@@ -159,43 +157,25 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
                   disabled={busy}
                 />
               </div>
+              */}
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-sm font-medium text-gray-900">
-                Tipo de costo
+                Descripción
               </Label>
-              <Controller
-                name="tipoCosto"
-                control={control}
-                render={({ field }) => (
-                  <Select
-                    value={field.value ?? ''}
-                    onValueChange={field.onChange}
-                    disabled={busy}
-                  >
-                    <SelectTrigger className="w-full h-10 rounded-lg border-slate-200 bg-white shadow-sm">
-                      <SelectValue placeholder="Seleccionar tipo" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {/* Las categorías vienen del endpoint (con respaldo local si no hay conexión) */}
-                        {categories.map((category) => (
-                          <SelectItem
-                            key={category.value}
-                            value={category.value}
-                          >
-                            {category.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                )}
+              <Textarea
+                id="descripcion"
+                placeholder="Ej:Compra balanceado alta proteína (20 tn)"
+                rows={3}
+                maxLength={COST_DESCRIPTION_MAX}
+                className="min-w-0 field-sizing-fixed resize-none break-all rounded-xl border-slate-100 bg-white shadow-md"
+                {...register('descripcion')}
+                disabled={busy}
               />
-              {errors.tipoCosto && (
+              {errors.descripcion && (
                 <span className="text-[11px] text-red-500 font-medium">
-                  {errors.tipoCosto.message}
+                  {errors.descripcion.message}
                 </span>
               )}
             </div>
@@ -211,7 +191,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
                   type="number"
                   step="0.01"
                   min="0"
-                  className="h-10 rounded-lg border-slate-200 bg-white pl-8 shadow-sm"
+                  className="h-11 pl-8 rounded-xl border-slate-100 bg-white shadow-md"
                   {...register('monto')}
                   disabled={busy}
                 />
@@ -223,49 +203,26 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-sm font-medium text-gray-900">
-                Observaciones
-              </Label>
-              <Textarea
-                id="descripcion"
-                placeholder="Ej:Compra balanceado alta proteína (20 tn)"
-                rows={3}
-                maxLength={COST_DESCRIPTION_MAX}
-                className="rounded-lg border-slate-200 bg-white shadow-sm resize-none"
-                {...register('descripcion')}
-                disabled={busy}
-              />
-              {errors.descripcion && (
-                <span className="text-[11px] text-red-500 font-medium">
-                  {errors.descripcion.message}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 px-1 text-xs text-gray-600">
-              <Info className="h-3.5 w-3.5 shrink-0 text-gray-900" />
-              <span>
-                Verifica que los datos sean correctos antes de crear el costo.
-              </span>
-            </div>
-
             <div className="flex gap-4 pt-1">
               <Button
                 type="button"
                 variant="outline"
-                className="flex-1 h-10 rounded-lg border-black bg-white text-black font-bold hover:bg-gray-50"
-                onClick={closeDialog}
+                className="flex-1 h-11 rounded-lg border-gray-200 bg-white text-black font-bold hover:bg-gray-50"
+                onClick={onClose}
                 disabled={busy}
               >
                 Cancelar
               </Button>
               <Button
                 type="submit"
-                className="flex-1 h-10 rounded-lg bg-[#659711] hover:bg-[#537d0d] text-white font-bold"
+                className="flex-1 h-11 rounded-lg bg-[#2a8459] hover:bg-[#226b48] text-white font-bold"
                 disabled={busy}
               >
-                {busy ? 'Guardando...' : 'Aceptar'}
+                {busy
+                  ? 'Guardando...'
+                  : isEditing
+                    ? 'Guardar cambios'
+                    : 'Agregar Gasto'}
               </Button>
             </div>
           </form>
@@ -274,7 +231,7 @@ const RegisterNewCost = ({ open, onClose, onOpen }: RegisterNewCostProps) => {
       <ConnectionErrorModal
         open={showConnectionError}
         onRetry={retry}
-        onCancel={() => dismiss(() => reset())}
+        onCancel={cancelRetry}
       />
     </>
   )

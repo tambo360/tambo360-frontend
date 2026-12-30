@@ -902,7 +902,8 @@ const Configuration = () => {
 
                   <div className="pt-4 flex justify-between items-center">
                     <span className="text-sm text-slate-500">
-                      Mostrando {(animales ?? []).length} registros
+                      Mostrando {(animales ?? []).length}{' '}
+                      {(animales ?? []).length === 1 ? 'registro' : 'registros'}
                     </span>
                     <div className="flex items-center gap-2">
                       <button
@@ -941,25 +942,6 @@ const Configuration = () => {
         {/* Footer de Navegación */}
         <footer className="flex flex-col sm:flex-row items-stretch justify-end sm:items-center gap-4 pt-8 border-t border-slate-100 max-w-393">
           <div className="flex flex-col sm:flex-row gap-4 justify-end w-full sm:w-auto sm:items-center">
-            {pathname.includes('cuestionario') && (
-              <div
-                className={`${esRodeoUnico && registrarRodeo ? '' : 'hidden'} flex gap-4 w-full sm:w-auto`}
-              >
-                <button
-                  type="button"
-                  className="px-8 py-3.5 border border-gray-300 text-gray-800 font-semibold rounded-lg hover:bg-gray-100 transition-all cursor-pointer w-full sm:w-auto"
-                  onClick={() => {
-                    if (step != 1) {
-                      setStep(step - 1)
-                      return
-                    }
-                  }}
-                  disabled={isPending}
-                >
-                  Atras
-                </button>
-              </div>
-            )}
             <div className="flex gap-4 justify-end">
               <button
                 type="button"

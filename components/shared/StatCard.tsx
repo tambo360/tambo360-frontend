@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { AlertCircle } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Card, CardContent } from '@/components/ui/card'
@@ -16,7 +17,17 @@ interface StatCardProps {
   icon?: React.ReactNode
   unit: string
   isPending?: boolean
+  /** Enlace opcional al detalle de la tarjeta */
+  href?: string
+  hrefLabel?: string
 }
+
+const percentFormatter = new Intl.NumberFormat('es-AR', {
+  maximumFractionDigits: 1,
+})
+
+const formatPercent = (n: number) =>
+  `${n >= 0 ? '+' : '-'}${percentFormatter.format(Math.abs(n))}%`
 
 export const StatCard = ({
   title,
@@ -27,6 +38,8 @@ export const StatCard = ({
   icon,
   unit,
   isPending,
+  href,
+  hrefLabel,
 }: StatCardProps) => {
   const { display, full } = formatStatValue(value)
   const isPrefixUnit = unit.trim() === '$'
@@ -76,7 +89,7 @@ export const StatCard = ({
                     className={`flex items-center gap-1 text-[13px] font-bold ${trend.isPositive ? 'text-green-main' : 'text-red-main'}`}
                   >
                     <span>{trend.value >= 0 ? '↑' : '↓'}</span>
-                    <span>{Math.round(Math.abs(trend.value))}%</span>
+                    <span>{formatPercent(trend.value)}</span>
                     <span className="text-[12px] text-slate-400 font-medium font-inter">
                       {description}
                     </span>
@@ -88,6 +101,15 @@ export const StatCard = ({
                   </span>
                 )}
               </div>
+            )}
+
+            {href && !isPending && (
+              <Link
+                href={href}
+                className="mt-1 text-[12px] font-semibold text-green-main hover:underline"
+              >
+                {hrefLabel ?? 'Ver detalle'} →
+              </Link>
             )}
           </div>
         </div>

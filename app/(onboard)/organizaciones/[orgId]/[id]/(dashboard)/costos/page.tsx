@@ -21,6 +21,7 @@ import {
   TableRow,
   TableCell,
 } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
 import RegisterNewCost from '@/components/shared/dashboard/generalCost/RegisterNewCost'
 import { useGeneralCosts } from '@/hooks/generalCost/useGeneralCosts'
 import { useGeneralCostsSummary } from '@/hooks/generalCost/useGeneralCostsSummary'
@@ -32,9 +33,12 @@ import {
   VALUE_OPTIONS,
   useCostsTable,
 } from '@/hooks/generalCost/useCostsTable'
-import { GENERAL_COST_TYPE_LABELS, GeneralCost } from '@/types/generalCost'
+import {
+  CostToEdit,
+  GENERAL_COST_TYPE_LABELS,
+  GeneralCost,
+} from '@/types/generalCost'
 import { GeneralCostType } from '@/types/enums'
-import { formatShortDate } from '@/utils/formatDate'
 import {
   Select,
   SelectContent,
@@ -71,6 +75,15 @@ export interface GeneralCostRow {
   soloLectura?: boolean
 }
 
+// dd/mm/aaaa como en el diseño. UTC para que no se corra un día
+const formatTableDate = (value: string) =>
+  new Date(value).toLocaleDateString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
 const formatMoney = (value: number) => value.toLocaleString('es-AR')
 const formatDecimal = (value: number) =>
   value.toLocaleString('es-AR', {
@@ -83,9 +96,16 @@ const FILTER_TRIGGER =
 
 const GeneralCosts = () => {
   const [openRegister, setOpenRegister] = useState(false)
+  const [costToEdit, setCostToEdit] = useState<CostToEdit | null>(null)
   const { period, label, isCurrentMonth, goPrev, goNext } = useMonthPeriod()
   const { data: costsData, isPending: isCostsPending } = useGeneralCosts(period)
-  const { data: summary } = useGeneralCostsSummary(period)
+
+  // Summary: manejamos loading / error para no mostrar $0 silencioso
+  const {
+    data: summary,
+    isPending: isSummaryPending,
+    isError: isSummaryError,
+  } = useGeneralCostsSummary(period)
 
   const { mutate: deleteCost, isPending: isDeleting } = useDeleteGeneralCost()
 
@@ -94,7 +114,7 @@ const GeneralCosts = () => {
       extractCosts(costsData).map((c) => ({
         id: c.idCostoGeneral,
         rawDate: c.fecha,
-        date: formatShortDate(c.fecha),
+        date: formatTableDate(c.fecha),
         costType: c.tipoCosto,
         description: c.descripcion ?? '-',
         amount: Number(c.monto),
@@ -106,7 +126,22 @@ const GeneralCosts = () => {
 
   const table = useCostsTable(rows)
 
-  const onNewCostClick = () => setOpenRegister(true)
+  const onNewCostClick = () => {
+    setCostToEdit(null)
+    setOpenRegister(true)
+  }
+
+  const onEditClick = (row: GeneralCostRow) => {
+    setCostToEdit({
+      id: row.id,
+      tipoCosto: row.costType,
+      // En la tabla "-" significa sin observación
+      descripcion: row.description === '-' ? '' : row.description,
+      monto: row.amount,
+      fecha: row.rawDate,
+    })
+    setOpenRegister(true)
+  }
 
   const handlePrevMonth = () => {
     table.resetPage()
@@ -125,9 +160,20 @@ const GeneralCosts = () => {
   }
 
   const loading = isCostsPending || isDeleting
+
+  // Valores del resumen.
+  // - "Otros costos" excluye alimentación (`gastoOtros`).
+  // - El prorrateo es gasto total / lotes completos, por eso se muestra /Lote.
   const foodCostValue = summary?.gastoAlimentacion ?? 0
+  const othersCostValue = summary?.gastoOtros ?? 0
   const prorrateoValue = summary?.prorrateoPromedio ?? 0
-  const generalCostsValue = summary?.gastoCostosGenerales ?? 0
+
+  // Mientras carga mostramos un skeleton; si /resumen falla (ej. 403 por rol),
+  // "—" en lugar de "$0" para no confundir con "sin gastos".
+  const renderSummaryValue = (text: string) => {
+    if (isSummaryPending) return <Skeleton className="h-8 w-32" />
+    return isSummaryError ? '—' : text
+  }
 
   return (
     // El overflow-hidden en el contenedor principal evita cualquier scroll fantasma
@@ -171,7 +217,7 @@ const GeneralCosts = () => {
             Costos de alimentación
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
-            ${formatMoney(foodCostValue)}
+            {renderSummaryValue(`$${formatMoney(foodCostValue)}`)}
           </h2>
         </div>
 
@@ -180,7 +226,7 @@ const GeneralCosts = () => {
             Otros costos
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
-            ${formatMoney(generalCostsValue)}
+            {renderSummaryValue(`$${formatMoney(othersCostValue)}`)}
           </h2>
         </div>
 
@@ -189,7 +235,7 @@ const GeneralCosts = () => {
             Costo Prorrateo/Lote
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-2">
-            ${formatDecimal(prorrateoValue)}/Lt
+            {renderSummaryValue(`$${formatDecimal(prorrateoValue)}/Lote`)}
           </h2>
         </div>
       </div>
@@ -304,7 +350,7 @@ const GeneralCosts = () => {
                       Fecha
                     </TableHead>
                     <TableHead className="text-left font-bold text-gray-900 text-[10px] sm:text-xs whitespace-normal">
-                      Tipo
+                      Tipo de gasto
                     </TableHead>
                     <TableHead className="text-left font-bold text-gray-900 text-[10px] sm:text-xs whitespace-normal">
                       Descripción
@@ -327,7 +373,9 @@ const GeneralCosts = () => {
                         {g.date}
                       </TableCell>
                       <TableCell className="text-[10px] sm:text-xs font-bold text-[#14532D] break-words whitespace-normal">
-                        {capitalize(g.costType)}
+                        {GENERAL_COST_TYPE_LABELS[
+                          g.costType as GeneralCostType
+                        ] ?? capitalize(g.costType)}
                       </TableCell>
                       <TableCell className="text-[10px] sm:text-xs text-gray-800 break-words whitespace-normal">
                         {g.description}
@@ -344,11 +392,7 @@ const GeneralCosts = () => {
                               variant="ghost"
                               size="icon"
                               className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400 hover:text-[#659711] hover:bg-[#659711]/10 transition-colors duration-200"
-                              onClick={() =>
-                                alert(
-                                  'Aquí abriremos el modal de editar pronto'
-                                )
-                              }
+                              onClick={() => onEditClick(g)}
                               title="Editar"
                             >
                               <Pencil className="w-3 h-3 sm:w-4 sm:h-4" />
@@ -411,6 +455,7 @@ const GeneralCosts = () => {
 
       <RegisterNewCost
         open={openRegister}
+        costToEdit={costToEdit}
         onClose={() => setOpenRegister(false)}
       />
     </div>

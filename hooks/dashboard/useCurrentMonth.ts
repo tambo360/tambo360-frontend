@@ -12,7 +12,8 @@ export function useCurrentMonth() {
   const hasContext = !!orgId && !!estId
 
   return useQuery<MesActualData, AxiosError<{ message: string }>>({
-    queryKey: queryKeys.dashboard.current(),
+    // La key incluye org y establecimiento para no mezclar datos entre tambos
+    queryKey: [...queryKeys.dashboard.current(), orgId, estId],
     queryFn: async () => {
       const { data } = await getCurrentMonth()
       return data.data
