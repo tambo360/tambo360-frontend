@@ -155,9 +155,7 @@ const RegisterForm = () => {
             <div className="space-y-1.5 text-left">
               <Label
                 className={`text-sm font-bold ${
-                  submitCount > 0 && errors.nombre
-                    ? 'text-[#B91C1C]'
-                    : 'text-[#0B1001]'
+                  errors.nombre ? 'text-[#B91C1C]' : 'text-[#0B1001]'
                 }`}
               >
                 Nombre*
@@ -193,19 +191,19 @@ const RegisterForm = () => {
                   })
                 }}
                 className={`h-11 ${
-                  submitCount > 0 && errors.nombre
+                  errors.nombre
                     ? 'border-[#F87171] bg-[#FCE8E5]/30'
                     : 'border-[#D1CFCA] bg-[#F9F9F7]'
                 }`}
                 disabled={isPending || isResendingEmail}
                 data-testid="full-name-input"
               />
-              {!(submitCount > 0 && errors.nombre) && (
+              {!errors.nombre && (
                 <p className="text-[12px] text-[#626059]">
                   Requisitos: Debe ser mínimo de 3 caracteres.
                 </p>
               )}
-              {submitCount > 0 && errors.nombre && (
+              {errors.nombre && (
                 <p className="text-xs font-medium text-[#B91C1C]">
                   {errors.nombre.message}
                 </p>
@@ -216,9 +214,7 @@ const RegisterForm = () => {
             <div className="space-y-1.5 text-left">
               <Label
                 className={`text-sm font-bold ${
-                  submitCount > 0 && errors.correo
-                    ? 'text-[#B91C1C]'
-                    : 'text-[#0B1001]'
+                  errors.correo ? 'text-[#B91C1C]' : 'text-[#0B1001]'
                 }`}
               >
                 Correo electrónico*
@@ -227,19 +223,19 @@ const RegisterForm = () => {
                 placeholder="Ingresá tu correo electrónico"
                 {...register('correo')}
                 className={`h-11 ${
-                  submitCount > 0 && errors.correo
+                  errors.correo
                     ? 'border-[#F87171] bg-[#FCE8E5]/30'
                     : 'border-[#D1CFCA] bg-[#F9F9F7]'
                 }`}
                 disabled={isPending || isResendingEmail}
                 data-testid="email-input"
               />
-              {!(submitCount > 0 && errors.correo) && (
+              {!errors.correo && (
                 <p className="text-[12px] text-[#626059]">
                   Formato válido: nombre@dominio.com
                 </p>
               )}
-              {submitCount > 0 && errors.correo && (
+              {errors.correo && (
                 <p className="text-xs font-medium text-[#B91C1C]">
                   {errors.correo.message}
                 </p>
@@ -250,9 +246,7 @@ const RegisterForm = () => {
             <div className="space-y-1.5 text-left">
               <Label
                 className={`text-sm font-bold ${
-                  submitCount > 0 && errors.contraseña
-                    ? 'text-[#B91C1C]'
-                    : 'text-[#0B1001]'
+                  errors.contraseña ? 'text-[#B91C1C]' : 'text-[#0B1001]'
                 }`}
               >
                 Contraseña*
@@ -277,7 +271,7 @@ const RegisterForm = () => {
                   }}
                   maxLength={50}
                   className={`h-11 ${
-                    submitCount > 0 && errors.contraseña
+                    errors.contraseña
                       ? 'border-[#F87171] bg-[#FCE8E5]/30'
                       : 'border-[#D1CFCA] bg-[#F9F9F7]'
                   }`}
@@ -298,13 +292,13 @@ const RegisterForm = () => {
                   )}
                 </Button>
               </div>
-              {!(submitCount > 0 && errors.contraseña) && (
+              {!errors.contraseña && (
                 <p className="text-[12px] text-[#626059]">
                   Requisitos: minimo 8 caracteres, mayúscula, minúscula, un
                   numero y un carácter especial.
                 </p>
               )}
-              {submitCount > 0 && errors.contraseña && (
+              {errors.contraseña && (
                 <p className="text-xs font-medium text-[#B91C1C]">
                   {errors.contraseña.message}
                 </p>
@@ -315,7 +309,7 @@ const RegisterForm = () => {
             <div className="space-y-1.5 text-left">
               <Label
                 className={`text-sm font-bold ${
-                  submitCount > 0 && errors.confirmarContraseña
+                  errors.confirmarContraseña
                     ? 'text-[#B91C1C]'
                     : 'text-[#0B1001]'
                 }`}
@@ -342,7 +336,7 @@ const RegisterForm = () => {
                   }}
                   maxLength={50}
                   className={`h-11 ${
-                    submitCount > 0 && errors.confirmarContraseña
+                    errors.confirmarContraseña
                       ? 'border-[#F87171] bg-[#FCE8E5]/30'
                       : 'border-[#D1CFCA] bg-[#F9F9F7]'
                   }`}
@@ -363,13 +357,13 @@ const RegisterForm = () => {
                   )}
                 </Button>
               </div>
-              {!(submitCount > 0 && errors.confirmarContraseña) && (
+              {!errors.confirmarContraseña && (
                 <p className="text-[12px] text-[#626059]">
                   La contraseña debe ser igual a la nueva contraseña,
                   verifíquela para registrarse.
                 </p>
               )}
-              {submitCount > 0 && errors.confirmarContraseña && (
+              {errors.confirmarContraseña && (
                 <p className="text-xs font-medium text-[#B91C1C]">
                   {errors.confirmarContraseña.message}
                 </p>
