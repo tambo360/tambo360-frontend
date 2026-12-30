@@ -64,6 +64,7 @@ interface RodeoCategoriaCardProps {
   setValue?: UseFormSetValue<ConfigurationFormInput>
   costoRacionError?: string
   razasError?: string
+  moneda?: 'ARS' | 'USD'
 }
 
 export default function RodeoCategoriaCard({
@@ -74,7 +75,10 @@ export default function RodeoCategoriaCard({
   setValue,
   costoRacionError,
   razasError,
+  moneda,
 }: RodeoCategoriaCardProps) {
+  const simbolo = moneda === 'USD' ? 'US$' : '$'
+
   const [raza, setRaza] = useState('')
   const [cantidad, setCantidad] = useState('')
   const [cantidadError, setCantidadError] = useState('')
@@ -147,7 +151,7 @@ export default function RodeoCategoriaCard({
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label className="flex min-h-8 items-end text-xs leading-tight font-normal wrap-break-words text-slate-900">
-            Costo de Ración ($/cab/día)
+            Costo de Ración ({simbolo}/cab/día)
           </Label>
           <div className="relative w-full min-w-0">
             <Input
@@ -165,10 +169,14 @@ export default function RodeoCategoriaCard({
                 sanitizeDecimalChange(e, conPunto)
                 costoRacionField?.onChange?.(e)
               }}
-              className={`no-spinner h-10 w-full min-w-0 rounded-lg border bg-white px-3 pr-8 text-sm font-normal shadow-none placeholder:text-slate-300 ${costoRacionError ? 'border-red-400' : 'border-slate-200'}`}
+              className={`no-spinner h-10 w-full min-w-0 rounded-lg border bg-white px-3 ${
+                moneda === 'USD' ? 'pr-12' : 'pr-8'
+              } text-sm font-normal shadow-none placeholder:text-slate-300 ${
+                costoRacionError ? 'border-red-400' : 'border-slate-200'
+              }`}
             />
             <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm font-semibold text-slate-400">
-              $
+              {simbolo}
             </span>
           </div>
           {costoRacionError && (
