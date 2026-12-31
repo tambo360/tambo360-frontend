@@ -63,6 +63,7 @@ const baseSchema = z.object({
   precioLitro: z
     .number('El precio por litro debe ser un número')
     .positive('El precio por litro debe ser un número positivo'),
+  moneda: z.enum(['ARS', 'USD'], { error: 'Seleccioná la moneda' }),
   promLitros: z
     .number('El promedio de litros tiene que ser un número')
     .positive('El promedio de litros debe ser un número positivo'),

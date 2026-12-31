@@ -167,11 +167,12 @@ const Configuration = () => {
   const animales = watch('animales')
   const promLitros = watch('promLitros')
   const rodeos = watch('rodeos')
-
+  const moneda = watch('moneda')
+  const simbolo = moneda === 'USD' ? 'US$' : '$'
   // watch('animales') devuelve SIEMPRE el mismo ref de array (RHF muta los
   // valores in-place al tipear), así que el memo se keyea por una clave
   // primitiva con los códigos: si no, el Set quedaba stale al corregir un
-  // RP/N° repetido en vivo.
+  // RP/N° repetido en vivo
   const codigosKey = (animales ?? [])
     .map((a: any) => (a?.codigo ?? '').toString().trim())
     .join('\u0000')
@@ -637,40 +638,71 @@ const Configuration = () => {
 
             <section className="flex flex-col gap-3 w-full">
               <p className="text-[15px] leading-6 text-slate-900">
-                ¿Cuál es tu precio de venta actual por litro ($/Lts)?
+                ¿Cuál es tu precio de venta actual por litro ({simbolo}/Lts)?
               </p>
-              <div className="relative w-full max-w-4xl">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400">
-                  $
-                </span>
-                <Input
-                  type="number"
-                  step={1.1}
-                  min={1}
-                  placeholder="0.00"
-                  {...precioLitroField}
-                  onKeyDown={(e) => {
-                    blockNegativeKeys(e)
-                    blockLeadingZeroKeyDown(e)
-                    limitDecimalDigitsKeyDown(e, refPrecioLitro, 4, 4)
-                  }}
-                  onChange={(e) => {
-                    sanitizeDecimalChange(e, refPrecioLitro)
-                    precioLitroField.onChange(e) // sin esto RHF no guarda el valor
-                  }}
-                  className={cn(
-                    'w-full max-w-4xl no-spinner pl-8! p-4 border-2 rounded-xl outline-none bg-slate-50/50 transition-colors',
-                    errors.precioLitro
-                      ? 'border-red-400 focus:border-red-500'
-                      : 'border-slate-200 focus:border-[#29845A]'
-                  )}
-                />
+              <div className="flex flex-col sm:flex-row gap-3 w-full max-w-4xl">
+                <div className="relative w-full min-w-0 sm:flex-1">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400">
+                    {simbolo}
+                  </span>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min={0}
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    {...precioLitroField}
+                    onKeyDown={(e) => {
+                      blockNegativeKeys(e)
+                      limitDecimalDigitsKeyDown(e, refPrecioLitro, 4, 4)
+                    }}
+                    onChange={(e) => {
+                      sanitizeDecimalChange(e, refPrecioLitro)
+                      precioLitroField.onChange(e) // sin esto RHF no guarda el valor
+                    }}
+                    className={cn(
+                      'w-full h-11 no-spinner py-0 pr-4 border-2 rounded-xl outline-none bg-slate-50/50 transition-colors',
+                      moneda === 'USD' ? 'pl-14!' : 'pl-8!',
+                      errors.precioLitro
+                        ? 'border-red-400 focus:border-red-500'
+                        : 'border-slate-200 focus:border-[#29845A]'
+                    )}
+                  />
+                </div>
+
+                <Select
+                  value={moneda ?? ''}
+                  onValueChange={(value) =>
+                    setValue('moneda', value as 'ARS' | 'USD', {
+                      shouldValidate: true,
+                    })
+                  }
+                >
+                  <SelectTrigger
+                    aria-label="Moneda"
+                    data-testid="currency-select-trigger"
+                    className="w-full sm:w-44 rounded-xl border-2 border-slate-200 bg-white text-[13px] text-slate-900 shadow-none data-[size=default]:h-11"
+                  >
+                    <SelectValue placeholder="Elegí la moneda" />
+                  </SelectTrigger>
+                  <SelectContent className="border-slate-200 bg-white">
+                    <SelectItem value="ARS">Pesos (ARS)</SelectItem>
+                    <SelectItem value="USD">Dólares (USD)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               {errors.precioLitro && (
                 <p className="text-xs text-red-500">
                   {errors.precioLitro.message}
                 </p>
               )}
+              {errors.moneda && (
+                <p className="text-xs text-red-500">{errors.moneda.message}</p>
+              )}
+              <p className="text-[13px] text-slate-500">
+                *Esta moneda se usará en todos tus costos y no podrás cambiarla
+                después.
+              </p>
             </section>
 
             {esRodeoUnico && (
@@ -734,6 +766,7 @@ const Configuration = () => {
                     tipoRodeo={tipo}
                     register={register}
                     setValue={setValue}
+                    moneda={moneda}
                     costoRacionError={
                       (errors.rodeos as any)?.[idx]?.costoRacion?.message
                     }
@@ -947,6 +980,7 @@ const Configuration = () => {
                 type="button"
                 disabled={
                   isPending ||
+                  !moneda ||
                   bloqueadoPorFaltaDeRegistroDeRodeo ||
                   (mostrarBloqueRodeos && !isAlMenosUnRodeoCompleto) ||
                   (step === 2 && !isAnimalesLlenados)
