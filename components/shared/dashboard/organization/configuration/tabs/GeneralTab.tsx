@@ -6,6 +6,7 @@ import { useProvince } from '@/hooks/ubication/useProvince'
 import { useLocality } from '@/hooks/ubication/useLocality'
 import { Label } from '@/components/ui/label'
 import { TipoOrdenie } from '@/types/enums'
+import { useMoneda } from '@/hooks/establishment/useMoneda'
 import {
   ORDENIES_POR_DIA_MAX,
   ORDENIES_POR_DIA_MIN,
@@ -55,6 +56,7 @@ export default function GeneralTab() {
     onCancel,
   } = useEstablishmentForm()
 
+  const { simbolo } = useMoneda()
   const tipoOrdene = watch('tipoOrdenie')
   const provincia = watch('provincia')
   const localidad = watch('localidad')
@@ -242,7 +244,7 @@ export default function GeneralTab() {
             </Label>
             <div className="relative flex items-center">
               <span className="pointer-events-none absolute left-3 text-sm text-gray-700">
-                $
+                {simbolo}
               </span>
               <input
                 id="precioLitro"
@@ -257,7 +259,7 @@ export default function GeneralTab() {
                       : Number(v),
                 })}
                 className={cn(
-                  'h-10 w-full pl-7 pr-3 rounded-lg border text-sm outline-none bg-[#F1F3F5] text-black transition-colors',
+                  'h-10 w-full pl-12 pr-3 rounded-lg border text-sm outline-none bg-[#F1F3F5] text-black transition-colors',
                   errors.precioLitro
                     ? 'border-red-500'
                     : 'border-gray-200/80 focus:border-lime-600'
